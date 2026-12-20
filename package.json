@@ -1,6 +1,6 @@
 {
   "name": "@cmoniq/cmoniq-config",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "the shared config layer of the cmoniq tools: pure-JSON config I/O, the XDG paths of the machine and the registry of the tools of the machine",
   "license": "FSL-1.1-ALv2",
   "type": "module",
