@@ -1,0 +1,299 @@
+import assert from "node:assert/strict"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { test } from "node:test"
+import {
+  cmoniqToolsPath,
+  readCmoniqToolEntry,
+  readCmoniqToolsRegistry,
+  removeCmoniqToolEntry,
+  upsertCmoniqToolEntry,
+  writeCmoniqToolsRegistry,
+} from "../src/index.js"
+
+/** A folder of its own for a test: the registry of the machine is never touched. */
+function scratch(): string {
+  return mkdtempSync(join(tmpdir(), "cmoniq-registry-"))
+}
+
+test("the path of the registry follows CMONIQ_TOOLS_FILE and XDG_CONFIG_HOME", () => {
+  assert.equal(cmoniqToolsPath({ CMONIQ_TOOLS_FILE: "/tmp/tools.json" }), "/tmp/tools.json")
+  assert.equal(cmoniqToolsPath({ XDG_CONFIG_HOME: "/tmp/xdg" }), "/tmp/xdg/cmoniq/cmoniq-tools.json")
+})
+
+test("a registry that is not there is an empty registry", () => {
+  const dir = scratch()
+  try {
+    const registry = readCmoniqToolsRegistry(join(dir, "cmoniq-tools.json"))
+    assert.deepEqual(registry, { version: 1, tools: {} })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("the registry is read with its version and the entry of every tool", () => {
+  const dir = scratch()
+  try {
+    const path = join(dir, "cmoniq-tools.json")
+    writeFileSync(
+      path,
+      JSON.stringify({
+        version: 2,
+        tools: {
+          rizzstructions: {
+            package: "@cmoniq/cmoniq-rizzstructions",
+            enabled: true,
+            playbook: "/home/alice/playbook",
+            ideHooks: [{ id: "rizzstructions", entry: "/opt/rizzstructions.js", create: "createTool" }],
+            governedBy: "self",
+            rizzdeck: "/opt/rizzdeck",
+            configFiles: ["/opt/config.json"],
+            nativeSkills: ["/opt/skills/a"],
+            rizzplay: "/opt/rizzplays/a.json",
+          },
+          other: { package: "@cmoniq/other" },
+        },
+      }),
+      "utf8",
+    )
+    const registry = readCmoniqToolsRegistry(path)
+    assert.equal(registry.version, 2)
+    assert.equal(registry.tools["rizzstructions"]?.package, "@cmoniq/cmoniq-rizzstructions")
+    assert.equal(registry.tools["rizzstructions"]?.governedBy, "self")
+    assert.deepEqual(registry.tools["rizzstructions"]?.configFiles, ["/opt/config.json"])
+    assert.deepEqual(registry.tools["rizzstructions"]?.ideHooks, [
+      { id: "rizzstructions", entry: "/opt/rizzstructions.js", create: "createTool" },
+    ])
+    assert.equal(registry.tools["other"]?.package, "@cmoniq/other")
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("a registry that is not readable JSON is a refusal and not an empty registry", () => {
+  const dir = scratch()
+  try {
+    const path = join(dir, "cmoniq-tools.json")
+    writeFileSync(path, "{ not json", "utf8")
+    assert.throws(() => readCmoniqToolsRegistry(path), /is not readable JSON/)
+
+    writeFileSync(path, JSON.stringify({ version: 1 }), "utf8")
+    assert.throws(() => readCmoniqToolsRegistry(path), /holds no tools map/)
+
+    writeFileSync(path, JSON.stringify({ version: 1, tools: ["a"] }), "utf8")
+    assert.throws(() => readCmoniqToolsRegistry(path), /holds an array instead of a tools map/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("a registry that holds no numeric version is a refusal and the registry is left as it is", () => {
+  const dir = scratch()
+  try {
+    const path = join(dir, "cmoniq-tools.json")
+    const content = JSON.stringify({ tools: { good: { package: "@cmoniq/good" } } })
+    writeFileSync(path, content, "utf8")
+    assert.throws(() => readCmoniqToolsRegistry(path), /holds no version/)
+    assert.throws(() => upsertCmoniqToolEntry(path, "new", { package: "@cmoniq/new" }), /holds no version/)
+    assert.equal(readFileSync(path, "utf8"), content)
+
+    writeFileSync(path, JSON.stringify({ version: "1", tools: {} }), "utf8")
+    assert.throws(() => readCmoniqToolsRegistry(path), /holds a string instead of a numeric version/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("the refusal of a malformed registry names the file, the cause and the way out", () => {
+  const dir = scratch()
+  try {
+    const path = join(dir, "cmoniq-tools.json")
+    writeFileSync(path, JSON.stringify({ version: "1", tools: {} }), "utf8")
+    assert.throws(
+      () => readCmoniqToolsRegistry(path),
+      (error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error)
+        // The verdict, the file, the cause and the way out.
+        assert.match(message, /^ERROR: the tools registry /)
+        assert.match(message, new RegExp(path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+        assert.match(message, /holds a string instead of a numeric version/)
+        assert.match(message, /Fix the content of /)
+        return true
+      },
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("a tool entry that is not an object is a refusal and the registry is left as it is", () => {
+  const dir = scratch()
+  try {
+    const path = join(dir, "cmoniq-tools.json")
+    const content = JSON.stringify({
+      version: 1,
+      tools: { good: { package: "@cmoniq/good" }, broken: "not-an-object" },
+    })
+    writeFileSync(path, content, "utf8")
+    assert.throws(
+      () => readCmoniqToolsRegistry(path),
+      /holds a string instead of an object for the tool "broken"/,
+    )
+    assert.throws(
+      () => upsertCmoniqToolEntry(path, "new", { package: "@cmoniq/new" }),
+      /holds a string instead of an object for the tool "broken"/,
+    )
+    assert.equal(readFileSync(path, "utf8"), content)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("a tool named __proto__ stays a tool of the registry", () => {
+  const dir = scratch()
+  try {
+    const path = join(dir, "cmoniq-tools.json")
+    writeFileSync(path, '{"version":1,"tools":{"__proto__":{"package":"@cmoniq/a"}}}', "utf8")
+    const registry = readCmoniqToolsRegistry(path)
+    assert.equal(Object.hasOwn(registry.tools, "__proto__"), true)
+    assert.equal(registry.tools["__proto__"]?.package, "@cmoniq/a")
+
+    upsertCmoniqToolEntry(path, "b", { package: "@cmoniq/b" })
+    const written = JSON.parse(readFileSync(path, "utf8")) as { tools: Record<string, { package: string }> }
+    assert.equal(written.tools["__proto__"]?.package, "@cmoniq/a")
+    assert.equal(written.tools["b"]?.package, "@cmoniq/b")
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("a tool that registers itself touches only its own entry", () => {
+  const dir = scratch()
+  try {
+    const path = join(dir, "cmoniq-tools.json")
+    writeFileSync(
+      path,
+      JSON.stringify({
+        version: 1,
+        tools: { other: { package: "@cmoniq/other", custom: "kept" } },
+      }),
+      "utf8",
+    )
+    upsertCmoniqToolEntry(path, "rizzstructions", {
+      package: "@cmoniq/cmoniq-rizzstructions",
+      enabled: true,
+      playbook: "/home/alice/playbook",
+    })
+    const registry = readCmoniqToolsRegistry(path)
+    assert.equal(registry.tools["rizzstructions"]?.package, "@cmoniq/cmoniq-rizzstructions")
+    assert.deepEqual(registry.tools["other"], { package: "@cmoniq/other", custom: "kept" })
+
+    assert.equal(removeCmoniqToolEntry(path, "rizzstructions"), true)
+    assert.equal(removeCmoniqToolEntry(path, "rizzstructions"), false)
+    const after = readCmoniqToolsRegistry(path)
+    assert.equal(after.tools["rizzstructions"], undefined)
+    assert.deepEqual(after.tools["other"], { package: "@cmoniq/other", custom: "kept" })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("the registry is written as a JSON file a person can read", () => {
+  const dir = scratch()
+  try {
+    const path = join(dir, "cmoniq-tools.json")
+    writeCmoniqToolsRegistry(path, { version: 1, tools: { a: { package: "@cmoniq/a" } } })
+    assert.equal(readFileSync(path, "utf8"), '{\n  "version": 1,\n  "tools": {\n    "a": {\n      "package": "@cmoniq/a"\n    }\n  }\n}\n')
+    assert.equal(readCmoniqToolEntry(path, "a")?.package, "@cmoniq/a")
+    assert.equal(readCmoniqToolEntry(path, "b"), undefined)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("the registry answers for a present entry, an absent entry and a missing registry", () => {
+  const dir = scratch()
+  try {
+    const path = join(dir, "cmoniq-tools.json")
+    // A missing registry holds no entry of any Cmoniq tool.
+    assert.equal(readCmoniqToolEntry(path, "rattorney"), undefined)
+    assert.deepEqual(readCmoniqToolsRegistry(path), { version: 1, tools: {} })
+
+    writeFileSync(
+      path,
+      JSON.stringify({ version: 1, tools: { rattorney: { package: "@cmoniq/cmoniq-rattorney" } } }),
+      "utf8",
+    )
+    // An existing registry holds the entry of the named Cmoniq tool, and no entry of the others.
+    assert.equal(readCmoniqToolEntry(path, "rattorney")?.package, "@cmoniq/cmoniq-rattorney")
+    assert.equal(readCmoniqToolEntry(path, "rizzstructions"), undefined)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("an unknown field of a tool entry survives the round trip at every depth", () => {
+  const dir = scratch()
+  try {
+    const path = join(dir, "cmoniq-tools.json")
+    writeFileSync(
+      path,
+      JSON.stringify({
+        version: 1,
+        tools: { other: { package: "@cmoniq/other", custom: { nested: { kept: true } } } },
+      }),
+      "utf8",
+    )
+    upsertCmoniqToolEntry(path, "rizzstructions", { package: "@cmoniq/cmoniq-rizzstructions" })
+    const written = JSON.parse(readFileSync(path, "utf8")) as {
+      tools: Record<string, { package?: string; custom?: { nested?: { kept?: boolean } } }>
+    }
+    assert.equal(written.tools["rizzstructions"]?.package, "@cmoniq/cmoniq-rizzstructions")
+    assert.deepEqual(written.tools["other"]?.custom, { nested: { kept: true } })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("the permissions of a tool survive the round trip", () => {
+  const dir = scratch()
+  try {
+    const path = join(dir, "cmoniq-tools.json")
+    const permissions = [
+      { kind: "command" as const, resource: "rattorney", effect: "allow" as const },
+      { kind: "mcp" as const, resource: "rattorney/*", effect: "ask" as const },
+    ]
+    upsertCmoniqToolEntry(path, "rattorney", {
+      package: "@cmoniq/cmoniq-rattorney",
+      agentPermissions: permissions,
+    })
+    const registry = readCmoniqToolsRegistry(path)
+    assert.deepEqual(registry.tools["rattorney"]?.agentPermissions, permissions)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("permissions that are not the vocabulary are a refusal and the registry is left as it is", () => {
+  const dir = scratch()
+  try {
+    const path = join(dir, "cmoniq-tools.json")
+    const content = JSON.stringify({
+      version: 1,
+      tools: { broken: { package: "@cmoniq/broken", agentPermissions: [{ kind: "tools" }] } },
+    })
+    writeFileSync(path, content, "utf8")
+    assert.throws(
+      () => readCmoniqToolsRegistry(path),
+      /holds the kind "tools"; the kinds are command, mcp, readPath\./,
+    )
+    assert.throws(
+      () => upsertCmoniqToolEntry(path, "new", { package: "@cmoniq/new" }),
+      /holds the kind "tools"; the kinds are command, mcp, readPath\./,
+    )
+    assert.equal(readFileSync(path, "utf8"), content)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

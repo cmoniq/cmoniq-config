@@ -1,0 +1,40 @@
+{
+  "name": "@cmoniq/cmoniq-config",
+  "version": "0.1.0",
+  "description": "the shared config layer of the cmoniq tools: pure-JSON config I/O, the XDG paths of the machine and the registry of the tools of the machine",
+  "license": "FSL-1.1-ALv2",
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cmoniq/cmoniq-config.git"
+  },
+  "homepage": "https://github.com/cmoniq/cmoniq-config#readme",
+  "bugs": {
+    "url": "https://github.com/cmoniq/cmoniq-config/issues"
+  },
+  "files": [
+    "dist/src",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "rm -rf dist/src dist/test && tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && if [ -f ../lib/run_tests.mjs ]; then node ../lib/run_tests.mjs dist/test/*.test.js; else node --test --test-concurrency=4 dist/test/*.test.js; fi",
+    "clean": "rm -rf dist"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  }
+}

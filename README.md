@@ -1,0 +1,168 @@
+# cmoniq-config (`@cmoniq/cmoniq-config`)
+
+The shared config layer of the cmoniq tools: pure-JSON config I/O, the XDG paths of the
+machine, and the registry of the tools of the machine.
+
+The library has no runtime dependency. Every config of the cmoniq tools is JSON — there is no
+TOML to parse — and every config is read and written in one place, so two tools never
+disagree about what a config says.
+
+## Library usage
+
+```ts
+import {
+  // the JSON configs
+  readJsonConfig,
+  readMergedJsonConfigs,
+  writeJsonConfigAtomic,
+  isPlainObject,
+  // the paths of the machine
+  xdgConfigHome,
+  xdgStateHome,
+  xdgCacheHome,
+  expandTilde,
+  // the registry of the tools of the machine
+  cmoniqToolsPath,
+  readCmoniqToolsRegistry,
+  readCmoniqToolEntry,
+  writeCmoniqToolsRegistry,
+  upsertCmoniqToolEntry,
+  removeCmoniqToolEntry,
+  // the neutral vocabulary of the permissions of an agent
+  readAgentPermissions,
+  type CmoniqToolsRegistry,
+  type CmoniqToolEntry,
+  type CmoniqIdeHook,
+  type AgentPermissions,
+  type AgentPermission,
+  type AgentPermissionEffect,
+  type AgentPermissionKind,
+} from "@cmoniq/cmoniq-config"
+
+const config = readJsonConfig(join(xdgConfigHome(), "cmoniq", "config.json"))
+const merged = readMergedJsonConfigs([defaults, user], { fallback: true })
+writeJsonConfigAtomic(join(xdgConfigHome(), "cmoniq", "config.json"), merged)
+
+upsertCmoniqToolEntry(cmoniqToolsPath(), "rizzstructions", {
+  package: "@cmoniq/cmoniq-rizzstructions",
+  enabled: true,
+})
+```
+
+## The exported API
+
+| Export | What it does |
+|---|---|
+| `readJsonConfig(path)` | reads a JSON config file that has to hold an object |
+| `readMergedJsonConfigs(paths, defaults?)` | reads several config files and merges them into one |
+| `writeJsonConfigAtomic(path, data)` | writes a config file in one step, and returns its path |
+| `isPlainObject(value)` | tells whether a value is a plain object |
+| `xdgConfigHome(env?)` | the root of the config of the user: `$XDG_CONFIG_HOME`, else `~/.config` |
+| `xdgStateHome(env?)` | the root of the state of the user: `$XDG_STATE_HOME`, else `~/.local/state` |
+| `xdgCacheHome(env?)` | the root of the cache of the user: `$XDG_CACHE_HOME`, else `~/.cache` |
+| `expandTilde(path)` | replaces the leading `~` of a path with the home of the user |
+| `cmoniqToolsPath(env?)` | the path of the registry of the tools of the machine |
+| `readCmoniqToolsRegistry(path)` | reads the registry of the tools of the machine |
+| `readCmoniqToolEntry(path, toolName)` | the entry of one tool, when the registry holds one |
+| `writeCmoniqToolsRegistry(path, registry)` | writes the registry of the tools of the machine |
+| `upsertCmoniqToolEntry(path, toolName, entry)` | writes the entry of one tool, keeping every other tool |
+| `removeCmoniqToolEntry(path, toolName)` | removes the entry of one tool, keeping every other tool |
+| `readAgentPermissions(value, source)` | reads the permissions of a value as the neutral vocabulary |
+
+The library exports the types `CmoniqToolsRegistry`, `CmoniqToolEntry`, `CmoniqIdeHook`,
+`AgentPermissions`, `AgentPermission`, `AgentPermissionEffect` and `AgentPermissionKind`
+beside the functions.
+
+## What the library refuses
+
+A config that cannot be read is a refusal and not an empty config: a tool that acts on a
+config it does not understand acts on the wrong thing. Every refusal names the file, the
+cause, the value that was found, and the way out.
+
+| Call | Refuses |
+|---|---|
+| `readJsonConfig(path)` | a file that is not there, a file that cannot be read, a file that holds no JSON, a file that holds no object |
+| `readMergedJsonConfigs(paths, defaults?)` | the same, for every file of the list |
+| `writeJsonConfigAtomic(path, data)` | a value that JSON cannot hold, a folder that cannot be created, a file that cannot be written |
+| `readCmoniqToolsRegistry(path)` | a registry that is not readable JSON, a registry that holds no tools map, a registry that holds a tool entry that is not an object, a tool whose permissions are not the vocabulary |
+| `writeCmoniqToolsRegistry(path, registry)` | a tool whose permissions are not the vocabulary |
+| `upsertCmoniqToolEntry(path, toolName, entry)` | a registry it does not understand — it is left as it is |
+| `removeCmoniqToolEntry(path, toolName)` | a registry it does not understand — it is left as it is |
+| `readAgentPermissions(value, source)` | a value that is not a list of permissions, a permission that is not an object, a kind or an effect the vocabulary does not know, a resource that is not a text |
+
+A registry that is **not there** is an empty registry — no tool has registered itself yet.
+
+A `__proto__` key in a config is omitted, at every depth of the config: it would change the
+prototype of the object the reader of the config holds. The registry of the tools keeps the
+name `__proto__` of a tool, because the name of a tool is data and not a key of a config.
+
+## The registry of the tools of the machine
+
+`~/.config/cmoniq/cmoniq-tools.json` (or `$CMONIQ_TOOLS_FILE`) belongs to the machine and
+not to one tool. A tool that registers itself touches only its own entry and leaves every
+other tool of the registry as it is.
+
+```json
+{
+  "version": 1,
+  "tools": {
+    "rizzstructions": {
+      "package": "@cmoniq/cmoniq-rizzstructions",
+      "enabled": true,
+      "playbook": "~/.config/cmoniq/playbook",
+      "ideHooks": [{ "id": "rizzstructions", "entry": "/opt/rizzstructions.js", "create": "createTool" }],
+      "governedBy": "self",
+      "rizzdeck": "/opt/rizzdeck",
+      "configFiles": ["/opt/config.json"],
+      "nativeSkills": ["/opt/skills/a"],
+      "rizzplay": "/opt/rizzplays/a.json",
+      "rizzplays": ["/opt/rizzplays/a.json", "/opt/rizzplays/a.cli.json"],
+      "pushFunction": { "entry": "/opt/push.js", "push": "pushRizzplay" },
+      "agentPermissions": [{ "kind": "command", "resource": "rizzstructions", "effect": "allow" }]
+    }
+  }
+}
+```
+
+`governedBy` names the tool that governs the skills of the tool: `self` or `rizzstructions`.
+`pushFunction` names the module that exports the function that writes the rizzplay of the tool
+and the name of that function, the way `ideHooks` names the module of an IDE hook and the name of
+its factory. `rizzplays` names every rizzplay of the tool in the store; `rizzplay` names the
+first of them. A field that the library does not know survives the round trip unchanged.
+
+## The neutral vocabulary of the permissions of an agent
+
+One vocabulary for every IDE: a permission says what an agent may do with a command, with an
+MCP server or with a path, and every IDE translates the permission into its own format. The
+vocabulary knows no IDE and names no person — it is the part of the agent settings that every
+tool and every developer can read.
+
+```ts
+type AgentPermissionEffect = "allow" | "ask" | "deny"
+type AgentPermissionKind = "command" | "mcp" | "readPath"
+
+interface AgentPermission {
+  readonly kind: AgentPermissionKind
+  readonly resource: string
+  readonly effect: AgentPermissionEffect
+}
+
+type AgentPermissions = readonly AgentPermission[]
+```
+
+A tool declares the permissions it asks for in its entry of the registry, under
+`agentPermissions`. The registry reads the field, keeps it through the round trip, and
+refuses a field that is not the vocabulary — a permission that is read wrong is a permission
+that does not hold.
+
+```json
+{ "agentPermissions": [{ "kind": "command", "resource": "rattorney", "effect": "allow" }] }
+```
+
+`readAgentPermissions(value, source)` reads the permissions of a value that was looked up
+somewhere else — the source names the place, so that a refusal names the file and the tool
+the permissions came from. A value that is not there is no permissions at all.
+
+## License
+
+`FSL-1.1-ALv2`
