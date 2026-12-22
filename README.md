@@ -195,7 +195,7 @@ the permissions came from. A value that is not there is no permissions at all.
 ## License
 
 > [!NOTE]
-> Licensed under **Functional Source License 1.1 (`FSL-1.1-ALv2`)** — 100% readable source running locally on your machine, free for personal and internal work use, converting automatically to Apache-2.0 two years after each release.
+> Licensed under **Apache License 2.0 (`Apache-2.0`)** — free, local, open source software running on your machine.
 
 ---
 
