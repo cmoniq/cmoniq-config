@@ -1,7 +1,7 @@
 {
   "name": "@cmoniq/cmoniq-config",
   "version": "0.2.1",
-  "description": "the shared config layer of the cmoniq tools: pure-JSON config I/O, the XDG paths of the machine and the registry of the tools of the machine",
+  "description": "Canonical JSON config and installed-tools manifest helper",
   "license": "FSL-1.1-ALv2",
   "type": "module",
   "main": "./dist/src/index.js",
@@ -22,7 +22,9 @@
   },
   "files": [
     "dist/src",
-    "README.md"
+    "README.md",
+    "llms.txt",
+    "assets"
   ],
   "scripts": {
     "build": "if [ -f ../lib/build_atomic.mjs ]; then node ../lib/build_atomic.mjs; else tsc; fi",

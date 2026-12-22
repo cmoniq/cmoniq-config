@@ -1,13 +1,20 @@
-# cmoniq-config (`@cmoniq/cmoniq-config`)
+# @cmoniq/cmoniq-config
 
-The shared config layer of the cmoniq tools: pure-JSON config I/O, the XDG paths of the
-machine, and the registry of the tools of the machine.
+One pure-JSON config layer, XDG path resolver, and installed-tools registry shared across Cmoniq.
 
 The library has no runtime dependency. Every config of the cmoniq tools is JSON — there is no
 TOML to parse — and every config is read and written in one place, so two tools never
 disagree about what a config says.
 
-## Library usage
+## Install
+
+```bash
+npm install @cmoniq/cmoniq-config
+```
+
+Requires Node.js >= 20. Zero runtime dependencies.
+
+## Usage
 
 ```ts
 import {
@@ -49,7 +56,7 @@ upsertCmoniqToolEntry(cmoniqToolsPath(), "rizzstructions", {
 })
 ```
 
-## The exported API
+## API
 
 | Export | What it does |
 |---|---|
@@ -163,6 +170,23 @@ that does not hold.
 somewhere else — the source names the place, so that a refusal names the file and the tool
 the permissions came from. A value that is not there is no permissions at all.
 
+<!-- generated: public-kit.readme-footer -->
+## Documentation
+
+| Document | What's Inside |
+| :--- | :--- |
+| **[`llms.txt`](llms.txt)** | Compact machine-friendly entry point for coding agents |
+
 ## License
 
-`FSL-1.1-ALv2`
+> [!NOTE]
+> Licensed under **Functional Source License 1.1 (`FSL-1.1-ALv2`)** — 100% readable source running locally on your machine, free for personal and internal work use, converting automatically to Apache-2.0 two years after each release.
+
+---
+
+<p align="center">
+  <img src="./assets/cmoniq-wordmark.svg" alt="Cmoniq" height="24" />
+  <br />
+  <sub>Part of the <strong>Cmoniq</strong> modular AI-engineering toolset &middot; <code>@cmoniq/cmoniq-config</code></sub>
+</p>
+<!-- /generated -->

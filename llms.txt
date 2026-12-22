@@ -1,0 +1,14 @@
+# @cmoniq/cmoniq-config
+
+> One pure-JSON config layer, XDG path resolver, and installed-tools registry shared across Cmoniq.
+
+Zero-dependency pure-JSON configuration I/O, XDG directory resolution, installed-tools registry (`~/.config/cmoniq/cmoniq-tools.json`), and neutral agent-permission vocabulary shared across Cmoniq tools.
+
+## Entry points
+- [README](README.md): Install, usage, exported API, refusal guarantees, tools registry schema, and agent-permission vocabulary.
+
+## TypeScript API
+- `readJsonConfig`, `readMergedJsonConfigs`, `writeJsonConfigAtomic`, `isPlainObject`: Strict, prototype-safe atomic JSON config I/O.
+- `xdgConfigHome`, `xdgStateHome`, `xdgCacheHome`, `expandTilde`: Canonical XDG user directory resolution.
+- `cmoniqToolsPath`, `readCmoniqToolsRegistry`, `readCmoniqToolEntry`, `writeCmoniqToolsRegistry`, `upsertCmoniqToolEntry`, `removeCmoniqToolEntry`: Shared machine tools registry helpers.
+- `readAgentPermissions`: Validate and read neutral per-tool agent permission proposals.
