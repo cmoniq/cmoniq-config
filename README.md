@@ -29,7 +29,9 @@ import {
   xdgCacheHome,
   expandTilde,
   // the registry of the tools of the machine
+  CMONIQ_DISABLED_ENV,
   cmoniqToolsPath,
+  isCmoniqToolEnabledForIde,
   readCmoniqToolsRegistry,
   readCmoniqToolEntry,
   writeCmoniqToolsRegistry,
@@ -38,6 +40,8 @@ import {
   // the neutral vocabulary of the permissions of an agent
   readAgentPermissions,
   type CmoniqToolsRegistry,
+  type CmoniqIdeToggle,
+  type CmoniqToolEnablementQuery,
   type CmoniqToolEntry,
   type CmoniqIdeHook,
   type AgentPermissions,
@@ -74,11 +78,13 @@ upsertCmoniqToolEntry(cmoniqToolsPath(), "rizzstructions", {
 | `writeCmoniqToolsRegistry(path, registry)` | writes the registry of the tools of the machine |
 | `upsertCmoniqToolEntry(path, toolName, entry)` | writes the entry of one tool, keeping every other tool |
 | `removeCmoniqToolEntry(path, toolName)` | removes the entry of one tool, keeping every other tool |
+| `CMONIQ_DISABLED_ENV` | env var name (`"CMONIQ_DISABLED"`) that disables all Cmoniq runtime hooks and proxy pruning when set to `"1"` |
+| `isCmoniqToolEnabledForIde(registry, query?)` | pure helper evaluating `CMONIQ_DISABLED=1`, top-level `enabled`, `ides[ide].enabled`, `tools[tool].enabled`, and `tools[tool].ides[ide]` |
 | `readAgentPermissions(value, source)` | reads the permissions of a value as the neutral vocabulary |
 
-The library exports the types `CmoniqToolsRegistry`, `CmoniqToolEntry`, `CmoniqIdeHook`,
-`AgentPermissions`, `AgentPermission`, `AgentPermissionEffect` and `AgentPermissionKind`
-beside the functions.
+The library exports the types `CmoniqToolsRegistry`, `CmoniqIdeToggle`, `CmoniqToolEnablementQuery`,
+`CmoniqToolEntry`, `CmoniqIdeHook`, `AgentPermissions`, `AgentPermission`, `AgentPermissionEffect`
+and `AgentPermissionKind` beside the functions.
 
 ## What the library refuses
 
@@ -91,8 +97,8 @@ cause, the value that was found, and the way out.
 | `readJsonConfig(path)` | a file that is not there, a file that cannot be read, a file that holds no JSON, a file that holds no object |
 | `readMergedJsonConfigs(paths, defaults?)` | the same, for every file of the list |
 | `writeJsonConfigAtomic(path, data)` | a value that JSON cannot hold, a folder that cannot be created, a file that cannot be written |
-| `readCmoniqToolsRegistry(path)` | a registry that is not readable JSON, a registry that holds no tools map, a registry that holds a tool entry that is not an object, a tool whose permissions are not the vocabulary |
-| `writeCmoniqToolsRegistry(path, registry)` | a tool whose permissions are not the vocabulary |
+| `readCmoniqToolsRegistry(path)` | a registry that is not readable JSON, a registry that holds no tools map, a registry that holds a tool entry that is not an object, invalid `enabled` or `ides` toggle types, a tool whose permissions are not the vocabulary |
+| `writeCmoniqToolsRegistry(path, registry)` | invalid `enabled` or `ides` toggle types, a tool whose permissions are not the vocabulary |
 | `upsertCmoniqToolEntry(path, toolName, entry)` | a registry it does not understand — it is left as it is |
 | `removeCmoniqToolEntry(path, toolName)` | a registry it does not understand — it is left as it is |
 | `readAgentPermissions(value, source)` | a value that is not a list of permissions, a permission that is not an object, a kind or an effect the vocabulary does not know, a resource that is not a text |
@@ -112,10 +118,16 @@ other tool of the registry as it is.
 ```json
 {
   "version": 1,
+  "enabled": true,
+  "ides": {
+    "opencode": { "enabled": true },
+    "claude-code": { "enabled": true }
+  },
   "tools": {
     "rizzstructions": {
       "package": "@cmoniq/cmoniq-rizzstructions",
       "enabled": true,
+      "ides": { "opencode": true },
       "playbook": "~/.config/cmoniq/playbook",
       "ideHooks": [{ "id": "rizzstructions", "entry": "/opt/rizzstructions.js", "create": "createTool" }],
       "governedBy": "self",
@@ -132,6 +144,9 @@ other tool of the registry as it is.
 ```
 
 `governedBy` names the tool that governs the skills of the tool: `self` or `rizzstructions`.
+Optional top-level `enabled` (default `true`), top-level `ides[ide].enabled`, per-tool `enabled`,
+and per-tool `ides[ide]` control Cmoniq runtime hooks and proxy passthrough (evaluated alongside
+`CMONIQ_DISABLED=1` by `isCmoniqToolEnabledForIde`, with any outer `false` taking precedence).
 `pushFunction` names the module that exports the function that writes the rizzplay of the tool
 and the name of that function, the way `ideHooks` names the module of an IDE hook and the name of
 its factory. `rizzplays` names every rizzplay of the tool in the store; `rizzplay` names the

@@ -24,6 +24,12 @@ const REGISTRY_FILE = "cmoniq-tools.json"
 /** The version of the format of the registry. */
 const REGISTRY_VERSION = 1
 
+/** Environment variable that disables all Cmoniq runtime hooks and proxy pruning when set to `"1"`. */
+export const CMONIQ_DISABLED_ENV = "CMONIQ_DISABLED"
+
+/** Explicit environment value that activates the global Cmoniq off-switch. */
+const CMONIQ_DISABLED_VALUE = "1"
+
 /**
  * One IDE hook of a tool: the module that answers the events of a session.
  *
@@ -67,6 +73,8 @@ export interface CmoniqToolEntry {
   readonly package?: string
   /** Whether the tool takes part in the session. Absent means enabled. */
   readonly enabled?: boolean
+  /** Per-IDE enablement overrides for this tool, keyed by IDE id. */
+  readonly ides?: Readonly<Record<string, boolean>>
   /** The folder of the playbook of the tool. */
   readonly playbook?: string
   /** The IDE hooks the tool brings into the IDEs. */
@@ -91,10 +99,32 @@ export interface CmoniqToolEntry {
   readonly [field: string]: unknown
 }
 
+/** Per-IDE runtime toggle entry in `cmoniq-tools.json`. */
+export interface CmoniqIdeToggle {
+  /** Whether Cmoniq hooks run in this IDE; absent means enabled. */
+  readonly enabled?: boolean
+  /** Unknown fields preserved on round-trip. */
+  readonly [field: string]: unknown
+}
+
+/** Query parameters for evaluating whether a Cmoniq tool is enabled. */
+export interface CmoniqToolEnablementQuery {
+  /** Target IDE id (for example `opencode`, `claude-code`, `antigravity`, `codex`). */
+  readonly ide?: string
+  /** Tool key in `cmoniq-tools.json` or a built-in adapter tool id. */
+  readonly tool?: string
+  /** Environment checked for `CMONIQ_DISABLED=1`; defaults to `process.env`. */
+  readonly env?: NodeJS.ProcessEnv
+}
+
 /** The registry of the tools of the machine: the version of the format and the entry of every tool. */
 export interface CmoniqToolsRegistry {
   /** The version of the format of the registry. */
   readonly version: number
+  /** Global runtime switch for all Cmoniq tools and hooks; absent means enabled. */
+  readonly enabled?: boolean
+  /** Per-IDE runtime switches keyed by IDE id. */
+  readonly ides?: Readonly<Record<string, CmoniqIdeToggle>>
   /** The entry of every tool of the machine, by the name of the tool. */
   readonly tools: Record<string, CmoniqToolEntry>
 }
@@ -124,11 +154,15 @@ export function readCmoniqToolsRegistry(path: string): CmoniqToolsRegistry {
   const version = document["version"]
   if (typeof version !== "number") throw new Error(registryVersionRefusal(path, version))
 
+  const enabled = readRegistryEnabled(path, document["enabled"])
+  const ides = readRegistryIdes(path, document["ides"])
+
   const rawTools = document["tools"]
   if (!isPlainObject(rawTools)) throw new Error(toolsMapRefusal(path, rawTools))
 
   for (const [name, entry] of Object.entries(rawTools)) {
     if (!isPlainObject(entry)) throw new Error(toolEntryRefusal(path, name, entry))
+    validateToolToggles(path, name, entry)
     readAgentPermissions(entry["agentPermissions"], `the tool "${name}" of ${path}`)
   }
 
@@ -136,7 +170,38 @@ export function readCmoniqToolsRegistry(path: string): CmoniqToolsRegistry {
   // of the map instead of becoming the prototype of it - and the write of the registry keeps
   // it, like every other tool.
   const tools = { ...rawTools } as Record<string, CmoniqToolEntry>
-  return { version, tools }
+  return {
+    version,
+    ...(enabled === undefined ? {} : { enabled }),
+    ...(ides === undefined ? {} : { ides }),
+    tools,
+  }
+}
+
+/** Evaluate whether Cmoniq runtime hooks or proxy actions are enabled for an IDE and tool. */
+export function isCmoniqToolEnabledForIde(
+  registry: CmoniqToolsRegistry,
+  query: CmoniqToolEnablementQuery = {},
+): boolean {
+  const env = query.env ?? process.env
+  if (env[CMONIQ_DISABLED_ENV]?.trim() === CMONIQ_DISABLED_VALUE) return false
+  if (registry.enabled === false) return false
+  if (query.ide !== undefined && registry.ides !== undefined && Object.hasOwn(registry.ides, query.ide)) {
+    if (registry.ides[query.ide]?.enabled === false) return false
+  }
+  if (query.tool !== undefined && Object.hasOwn(registry.tools, query.tool)) {
+    const entry = registry.tools[query.tool]
+    if (entry?.enabled === false) return false
+    if (
+      query.ide !== undefined &&
+      entry?.ides !== undefined &&
+      Object.hasOwn(entry.ides, query.ide) &&
+      entry.ides[query.ide] === false
+    ) {
+      return false
+    }
+  }
+  return true
 }
 
 /**
@@ -156,7 +221,10 @@ export function readCmoniqToolEntry(path: string, toolName: string): CmoniqToolE
  * the registry never reads a half-written file.
  */
 export function writeCmoniqToolsRegistry(path: string, registry: CmoniqToolsRegistry): string {
+  readRegistryEnabled(path, registry.enabled)
+  readRegistryIdes(path, registry.ides)
   for (const [name, entry] of Object.entries(registry.tools)) {
+    validateToolToggles(path, name, entry)
     readAgentPermissions(entry.agentPermissions, `the tool "${name}" of ${path}`)
   }
   return writeJsonConfigAtomic(path, registry)
@@ -203,4 +271,82 @@ function toolEntryRefusal(path: string, toolName: string, entry: unknown): strin
     `ERROR: the tools registry ${path} holds ${describeValue(entry)} instead of an object for the tool "${toolName}".`,
     `  Fix the content of ${path}, or point the caller at a registry whose tool entries are objects.`,
   ].join("\n")
+}
+
+/** Validate the optional top-level `enabled` flag of the registry. */
+function readRegistryEnabled(path: string, rawEnabled: unknown): boolean | undefined {
+  if (rawEnabled === undefined) return undefined
+  if (typeof rawEnabled !== "boolean") {
+    throw new Error(
+      [
+        `ERROR: the tools registry ${path} holds ${describeValue(rawEnabled)} instead of a boolean for "enabled".`,
+        `  Fix the content of ${path}, or set "enabled" to true or false.`,
+      ].join("\n"),
+    )
+  }
+  return rawEnabled
+}
+
+/** Validate the optional top-level `ides` toggle map of the registry. */
+function readRegistryIdes(path: string, rawIdes: unknown): Record<string, CmoniqIdeToggle> | undefined {
+  if (rawIdes === undefined) return undefined
+  if (!isPlainObject(rawIdes)) {
+    throw new Error(
+      [
+        `ERROR: the tools registry ${path} holds ${describeValue(rawIdes)} instead of an "ides" map.`,
+        `  Fix the content of ${path}, or set "ides" to an object keyed by IDE id.`,
+      ].join("\n"),
+    )
+  }
+  for (const [ideName, ideEntry] of Object.entries(rawIdes)) {
+    if (!isPlainObject(ideEntry)) {
+      throw new Error(
+        [
+          `ERROR: the tools registry ${path} holds ${describeValue(ideEntry)} instead of an object for the IDE "${ideName}".`,
+          `  Fix the content of ${path}, or set "ides.${ideName}" to an object such as { "enabled": false }.`,
+        ].join("\n"),
+      )
+    }
+    if (ideEntry["enabled"] !== undefined && typeof ideEntry["enabled"] !== "boolean") {
+      throw new Error(
+        [
+          `ERROR: the tools registry ${path} holds ${describeValue(ideEntry["enabled"])} instead of a boolean for "enabled" of the IDE "${ideName}".`,
+          `  Fix the content of ${path}, or set "ides.${ideName}.enabled" to true or false.`,
+        ].join("\n"),
+      )
+    }
+  }
+  return { ...rawIdes } as Record<string, CmoniqIdeToggle>
+}
+
+/** Validate optional `enabled` and `ides` toggle fields on one tool entry. */
+function validateToolToggles(path: string, toolName: string, entry: Record<string, unknown>): void {
+  if (entry["enabled"] !== undefined && typeof entry["enabled"] !== "boolean") {
+    throw new Error(
+      [
+        `ERROR: the tools registry ${path} holds ${describeValue(entry["enabled"])} instead of a boolean for "enabled" of the tool "${toolName}".`,
+        `  Fix the content of ${path}, or set "tools.${toolName}.enabled" to true or false.`,
+      ].join("\n"),
+    )
+  }
+  const rawToolIdes = entry["ides"]
+  if (rawToolIdes === undefined) return
+  if (!isPlainObject(rawToolIdes)) {
+    throw new Error(
+      [
+        `ERROR: the tools registry ${path} holds ${describeValue(rawToolIdes)} instead of an "ides" map for the tool "${toolName}".`,
+        `  Fix the content of ${path}, or set "tools.${toolName}.ides" to an object mapping IDE ids to booleans.`,
+      ].join("\n"),
+    )
+  }
+  for (const [ideName, flag] of Object.entries(rawToolIdes)) {
+    if (typeof flag !== "boolean") {
+      throw new Error(
+        [
+          `ERROR: the tools registry ${path} holds ${describeValue(flag)} instead of a boolean for IDE "${ideName}" of the tool "${toolName}".`,
+          `  Fix the content of ${path}, or set "tools.${toolName}.ides.${ideName}" to true or false.`,
+        ].join("\n"),
+      )
+    }
+  }
 }

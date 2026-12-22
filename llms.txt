@@ -10,5 +10,6 @@ Zero-dependency pure-JSON configuration I/O, XDG directory resolution, installed
 ## TypeScript API
 - `readJsonConfig`, `readMergedJsonConfigs`, `writeJsonConfigAtomic`, `isPlainObject`: Strict, prototype-safe atomic JSON config I/O.
 - `xdgConfigHome`, `xdgStateHome`, `xdgCacheHome`, `expandTilde`: Canonical XDG user directory resolution.
-- `cmoniqToolsPath`, `readCmoniqToolsRegistry`, `readCmoniqToolEntry`, `writeCmoniqToolsRegistry`, `upsertCmoniqToolEntry`, `removeCmoniqToolEntry`: Shared machine tools registry helpers.
+- `cmoniqToolsPath`, `readCmoniqToolsRegistry`, `readCmoniqToolEntry`, `writeCmoniqToolsRegistry`, `upsertCmoniqToolEntry`, `removeCmoniqToolEntry`: Shared machine tools registry helpers (preserving top-level `enabled` and `ides` toggles).
+- `CMONIQ_DISABLED_ENV`, `isCmoniqToolEnabledForIde`: Pure runtime toggle evaluator honoring `CMONIQ_DISABLED=1`, global `enabled`, `ides[ide].enabled`, `tools[tool].enabled`, and `tools[tool].ides[ide]`.
 - `readAgentPermissions`: Validate and read neutral per-tool agent permission proposals.
