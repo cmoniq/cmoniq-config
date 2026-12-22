@@ -1,6 +1,6 @@
 {
   "name": "@cmoniq/cmoniq-config",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Canonical JSON config and installed-tools manifest helper",
   "license": "FSL-1.1-ALv2",
   "type": "module",

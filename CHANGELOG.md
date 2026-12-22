@@ -2,6 +2,16 @@
 
 All notable changes to `@cmoniq/cmoniq-config` are documented in this file.
 
+## 0.3.0 - 2026-12-22
+
+### Added
+
+- Add global (`enabled`), per-IDE (`ides.<ide>.enabled`), per-tool (`tools.<tool>.enabled`), and per-tool-per-IDE (`tools.<tool>.ides.<ide>`) runtime toggle fields to `cmoniq-tools.json`, with strict boolean validation in `readCmoniqToolsRegistry` and `writeCmoniqToolsRegistry`.
+- Export `CMONIQ_DISABLED_ENV`, `isCmoniqToolEnabledForIde`, `CmoniqIdeToggle`, and `CmoniqToolEnablementQuery` to evaluate combined environment (`CMONIQ_DISABLED=1`) and manifest runtime toggles.
+
+### Documentation
+
+- Document runtime off-switch and per-IDE toggle fields, precedence order, and `isCmoniqToolEnabledForIde` in `README.md` and `llms.txt`.
 ## 0.2.2 - 2026-12-22
 
 ### changed
