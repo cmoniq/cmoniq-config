@@ -9,6 +9,7 @@
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { readAgentPermissions, type AgentPermissions } from "./agent-permissions.js"
+import { readCmoniqMcpServer, type CmoniqMcpServer } from "./mcp-server.js"
 import { describeValue } from "./describe-value.js"
 import { isPlainObject } from "./is-plain-object.js"
 import { readJsonFile } from "./json-file.js"
@@ -95,6 +96,8 @@ export interface CmoniqToolEntry {
   readonly pushFunction?: CmoniqPushFunction
   /** The permissions the tool asks for: the neutral vocabulary every IDE is translated into. */
   readonly agentPermissions?: AgentPermissions
+  /** Optional local stdio MCP server declaration wired on opt-in by `ide-adapter mcp`. */
+  readonly mcpServer?: CmoniqMcpServer
   /** The fields of the tool that this library does not know. */
   readonly [field: string]: unknown
 }
@@ -164,6 +167,7 @@ export function readCmoniqToolsRegistry(path: string): CmoniqToolsRegistry {
     if (!isPlainObject(entry)) throw new Error(toolEntryRefusal(path, name, entry))
     validateToolToggles(path, name, entry)
     readAgentPermissions(entry["agentPermissions"], `the tool "${name}" of ${path}`)
+    readCmoniqMcpServer(entry["mcpServer"], `the tool "${name}" of ${path}`)
   }
 
   // The map of the tools is copied with a spread, so a tool named `__proto__` stays a tool
@@ -226,6 +230,7 @@ export function writeCmoniqToolsRegistry(path: string, registry: CmoniqToolsRegi
   for (const [name, entry] of Object.entries(registry.tools)) {
     validateToolToggles(path, name, entry)
     readAgentPermissions(entry.agentPermissions, `the tool "${name}" of ${path}`)
+    readCmoniqMcpServer(entry.mcpServer, `the tool "${name}" of ${path}`)
   }
   return writeJsonConfigAtomic(path, registry)
 }

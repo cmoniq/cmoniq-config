@@ -81,9 +81,11 @@ upsertCmoniqToolEntry(cmoniqToolsPath(), "rizzstructions", {
 | `CMONIQ_DISABLED_ENV` | env var name (`"CMONIQ_DISABLED"`) that disables all Cmoniq runtime hooks and proxy pruning when set to `"1"` |
 | `isCmoniqToolEnabledForIde(registry, query?)` | pure helper evaluating `CMONIQ_DISABLED=1`, top-level `enabled`, `ides[ide].enabled`, `tools[tool].enabled`, and `tools[tool].ides[ide]` |
 | `readAgentPermissions(value, source)` | reads the permissions of a value as the neutral vocabulary |
+| `readCmoniqMcpServer(value, source)` | validates an optional local stdio `mcpServer` declaration on a tool entry |
 
 The library exports the types `CmoniqToolsRegistry`, `CmoniqIdeToggle`, `CmoniqToolEnablementQuery`,
-`CmoniqToolEntry`, `CmoniqIdeHook`, `AgentPermissions`, `AgentPermission`, `AgentPermissionEffect`
+`CmoniqToolEntry`, `CmoniqIdeHook`, `CmoniqMcpServer`, `CmoniqMcpServerIdeOverride`,
+`AgentPermissions`, `AgentPermission`, `AgentPermissionEffect`
 and `AgentPermissionKind` beside the functions.
 
 ## What the library refuses
