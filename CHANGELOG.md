@@ -2,6 +2,20 @@
 
 All notable changes to `@cmoniq/cmoniq-config` are documented in this file.
 
+## 0.4.0 - 2026-12-22
+
+### Added
+
+- Add declarative `mcpServer` registry schema and validation helpers for Cmoniq tools in `cmoniq-tools.json`.
+
+### Changed
+
+- Relicense `@cmoniq/cmoniq-config` from FSL-1.1-ALv2 to Apache-2.0, update package `homepage` to `https://cmoniq.eu/#tools`, and add thin GitHub Actions CI workflow and live npm/CI badges.
+
+### Documentation
+
+- Document the declarative `mcpServer` schema in `README.md` and `llms.txt`.
+
 ## 0.3.0 - 2026-12-22
 
 ### Added
