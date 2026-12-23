@@ -100,6 +100,13 @@ upsertCmoniqToolEntry(cmoniqToolsPath(), "rizzstructions", {
 | `AGENT_PERMISSION_EFFECTS` | the effects of the vocabulary, in order: `allow`, `ask`, `deny` |
 | `AGENT_PERMISSION_KINDS` | the kinds of the vocabulary, in order: `command`, `mcp`, `readPath` |
 | `readCmoniqMcpServer(value, source)` | validates an optional local stdio `mcpServer` declaration on a tool entry |
+| `resolveTelemetryConfig(registry)` | resolves normalized opt-in `telemetry` defaults (`dailyPulse: false`, `checkIns: true`, `installId: null`) |
+| `evaluateTelemetrySuppression(env?)` | evaluates `DO_NOT_TRACK=1`, `CMONIQ_TELEMETRY=0`, `CMONIQ_DISABLED=1`, and `CI=true\|1` |
+| `enableTelemetryDailyPulse` / `muteTelemetryCheckIns` / `disableTelemetry` / `resetTelemetryInstallId` | atomic registry helpers managing `telemetry` consent and random UUIDv4 `installId` |
+| `recordUsageActivity` / `recordCommandStart` / `recordCommandEnd` / `recordClosureAndEvaluateCheckIn` | strictly local 3-day `usage-state.json` rollup, Trigger A/B checks, and `1A` pre-idle predictor |
+| `maybeSendDailyPulse` / `maybeSendUninstallPulse` | allowlist-only L2 pulse/uninstall senders (opt-in only, once/UTC day, silent offline) |
+| `buildFeedbackPayload` / `sendFeedbackPayload` | fail-closed redacted L1 feedback builder (`human` vs. `agent_assisted`) and explicit sender |
+| `runTelemetryCliCommand` / `runFeedbackCliCommand` | shared `<tool> telemetry ...` and `<tool> feedback ...` CLI handlers |
 
 The library exports the types `CmoniqToolsRegistry`, `CmoniqIdeToggle`, `CmoniqToolEnablementQuery`,
 `CmoniqToolEntry`, `CmoniqIdeHook`, `CmoniqPushFunction`, `CmoniqMcpServer`, `CmoniqMcpServerIdeOverride`,
@@ -117,8 +124,8 @@ cause, the value that was found, and the way out.
 | `readJsonConfig(path)` | a file that is not there, a file that cannot be read, a file that holds no JSON, a file that holds no object |
 | `readMergedJsonConfigs(paths, defaults?)` | the same, for every file of the list |
 | `writeJsonConfigAtomic(path, data)` | a value that JSON cannot hold, a folder that cannot be created, a file that cannot be written |
-| `readCmoniqToolsRegistry(path)` | a registry that is not readable JSON, a registry that holds no numeric version, a registry that holds no tools map, a registry that holds a tool entry that is not an object, invalid `enabled` or `ides` toggle types, a tool whose permissions are not the vocabulary, a tool whose `mcpServer` is not the declaration |
-| `writeCmoniqToolsRegistry(path, registry)` | a registry that holds no numeric version, a registry that holds no tools map, invalid `enabled` or `ides` toggle types, a tool whose permissions are not the vocabulary, a tool whose `mcpServer` is not the declaration |
+| `readCmoniqToolsRegistry(path)` | a registry that is not readable JSON, a registry that holds no numeric version, a registry that holds no tools map, a registry that holds a tool entry that is not an object, invalid `enabled`, `ides`, or `telemetry` field types, a tool whose permissions are not the vocabulary, a tool whose `mcpServer` is not the declaration |
+| `writeCmoniqToolsRegistry(path, registry)` | a registry that holds no numeric version, a registry that holds no tools map, invalid `enabled`, `ides`, or `telemetry` field types, a tool whose permissions are not the vocabulary, a tool whose `mcpServer` is not the declaration |
 | `upsertCmoniqToolEntry(path, toolName, entry)` | a registry it does not understand — it is left as it is |
 | `removeCmoniqToolEntry(path, toolName)` | a registry it does not understand — it is left as it is |
 | `readAgentPermissions(value, source)` | a value that is not a list of permissions, a permission that is not an object, a kind or an effect the vocabulary does not know, a resource that is not a text |
@@ -246,6 +253,22 @@ declaration it does not understand — a server that is read wrong is a server t
 start. `readCmoniqMcpServer(value, source)` reads a declaration that was looked up somewhere
 else; the source names the place, so that a refusal names the file and the tool the
 declaration came from. A value that is not there is no declaration at all.
+
+## Opt-in telemetry, local usage state, and feedback
+
+Optional top-level `telemetry` in `cmoniq-tools.json` defaults to strict OFF for all network
+activity (`dailyPulse: false`, `checkIns: true`, `installId: null`). Hard environment overrides
+(`DO_NOT_TRACK=1`, `CMONIQ_TELEMETRY=0`, `CMONIQ_DISABLED=1`, `CI=true`) always suppress both
+daily pulses and local check-ins.
+
+- **Local state (`$XDG_STATE_HOME/cmoniq/usage-state.json`):** retains only 3 UTC day buckets,
+  `1A` Laplace pre-idle priors (`close_task`, `pr_create`), and the `inFlightCommandAt` negative
+  idle guard — never leaves the machine.
+- **L2 Daily Pulse (`POST /api/pulse`):** opt-in only, allowlist-only JSON, stamped atomically
+  in `pulse-state.json` once per UTC day before a `1.5 s`-timeout POST that fails silently offline.
+- **L1 Feedback (`POST /api/feedback`):** strictly explicit (`--dry-run` default, `--send` required),
+  enforces human-only ratings (`agent_assisted` always refuses non-null ratings), and fails closed
+  through a required redactor function plus local home-path scrubbing.
 
 <!-- generated: public-kit.readme-footer -->
 ## Documentation
