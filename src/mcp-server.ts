@@ -19,6 +19,8 @@ export interface CmoniqMcpServerIdeOverride {
   readonly enabledTools?: readonly string[]
   /** Optional default approval mode for the server's tools (used by Codex `default_tools_approval_mode`). */
   readonly approvalMode?: string
+  /** Whether Claude Code should load this server eagerly on turn 1 (`alwaysLoad` in MCP config). */
+  readonly alwaysLoad?: boolean
   /** Unknown fields preserved on round-trip. */
   readonly [field: string]: unknown
 }
@@ -91,6 +93,24 @@ function readOptionalNonEmptyString(
   return value
 }
 
+/** Validate an optional boolean field. */
+function readOptionalBoolean(
+  value: unknown,
+  field: string,
+  source: string,
+): boolean | undefined {
+  if (value === undefined) return undefined
+  if (typeof value !== "boolean") {
+    throw new Error(
+      [
+        `ERROR: the "${field}" field of ${source} is ${describeValue(value)} instead of a boolean.`,
+        `  Fix "${field}" of ${source} to true or false, or remove it.`,
+      ].join("\n"),
+    )
+  }
+  return value
+}
+
 /** Validate the optional `ideOverrides` map of an MCP server declaration. */
 function readIdeOverrides(
   value: unknown,
@@ -120,6 +140,7 @@ function readIdeOverrides(
     readStringList(rawOverride["args"], "args", ideSource, false)
     readStringList(rawOverride["enabledTools"], "enabledTools", ideSource, true)
     readOptionalNonEmptyString(rawOverride["approvalMode"], "approvalMode", ideSource)
+    readOptionalBoolean(rawOverride["alwaysLoad"], "alwaysLoad", ideSource)
     result[ide] = { ...rawOverride } as CmoniqMcpServerIdeOverride
   }
   return result

@@ -23,6 +23,9 @@ test("valid mcpServer declarations round-trip cleanly and preserve unknown field
       command: "rattorney",
       args: ["mcp"],
       ideOverrides: {
+        "claude-code": {
+          alwaysLoad: true,
+        },
         codex: {
           args: ["mcp", "--require-session"],
           enabledTools: ["read_request", "validate_request"],
@@ -74,6 +77,7 @@ test("malformed mcpServer declarations are refused loudly without mutating the r
       { mcpServer: { command: "rattorney", ideOverrides: { codex: { args: [null] } } }, pattern: /item 1 of "args" in ideOverrides\.codex/ },
       { mcpServer: { command: "rattorney", ideOverrides: { codex: { enabledTools: [""] } } }, pattern: /item 1 of "enabledTools" in ideOverrides\.codex.*empty string/ },
       { mcpServer: { command: "rattorney", ideOverrides: { codex: { approvalMode: 5 } } }, pattern: /"approvalMode" field of ideOverrides\.codex/ },
+      { mcpServer: { command: "rattorney", ideOverrides: { "claude-code": { alwaysLoad: "yes" } } }, pattern: /"alwaysLoad" field of ideOverrides\.claude-code.*instead of a boolean/ },
     ]
 
     for (const { mcpServer, pattern } of cases) {
