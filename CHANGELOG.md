@@ -2,6 +2,17 @@
 
 All notable changes to `@cmoniq/cmoniq-config` are documented in this file.
 
+## 0.5.0 - 2026-12-23
+
+### Added
+
+- Add opt-in telemetry configuration (`telemetry`), 3-day local usage rollups with pre-idle prediction, zero-PII daily pulse and feedback senders, shared CLI handlers, and fail-open lifecycle helpers (`telemetry-lifecycle`).
+- Validate the optional boolean `alwaysLoad` field in `mcpServer.ideOverrides`.
+
+### Documentation
+
+- Document the opt-in telemetry schema, local usage state, zero-PII pulse and feedback senders, and shared CLI handlers in `README.md` and `llms.txt`.
+
 ## 0.4.1 - 2026-12-23
 
 ### Fixed
