@@ -47,10 +47,12 @@ export function xdgDataHome(env: NodeJS.ProcessEnv = process.env): string {
  * Replace the leading `~` of a path with the home of the user.
  *
  * A config file names a path the way a person writes it (`~/.config/cmoniq/playbook`), and
- * the reader of the config has to reach the file the person meant.
+ * the reader of the config has to reach the file the person meant. The home is the home that
+ * every root of this module resolves, so that the module names the home of the user in one
+ * place only.
  */
 export function expandTilde(path: string): string {
-  const home = homedir()
+  const home = homeDir()
   if (path === "~") return home
   if (path.startsWith("~/")) return join(home, path.slice(2))
   return path

@@ -223,8 +223,14 @@ export function readCmoniqToolEntry(path: string, toolName: string): CmoniqToolE
  *
  * The new file is written beside the old one and moved onto it in one step, so a reader of
  * the registry never reads a half-written file.
+ *
+ * The write refuses what the read refuses: a registry that holds no numeric version and a
+ * registry that holds no map of the tools are refused here too, so the write never leaves a
+ * file behind that the read would refuse.
  */
 export function writeCmoniqToolsRegistry(path: string, registry: CmoniqToolsRegistry): string {
+  if (typeof registry.version !== "number") throw new Error(registryVersionRefusal(path, registry.version))
+  if (!isPlainObject(registry.tools)) throw new Error(toolsMapRefusal(path, registry.tools))
   readRegistryEnabled(path, registry.enabled)
   readRegistryIdes(path, registry.ides)
   for (const [name, entry] of Object.entries(registry.tools)) {

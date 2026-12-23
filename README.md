@@ -22,11 +22,15 @@ import {
   readJsonConfig,
   readMergedJsonConfigs,
   writeJsonConfigAtomic,
+  readJsonFile,
+  JsonConfigError,
   isPlainObject,
   // the paths of the machine
+  homeDir,
   xdgConfigHome,
   xdgStateHome,
   xdgCacheHome,
+  xdgDataHome,
   expandTilde,
   // the registry of the tools of the machine
   CMONIQ_DISABLED_ENV,
@@ -39,11 +43,19 @@ import {
   removeCmoniqToolEntry,
   // the neutral vocabulary of the permissions of an agent
   readAgentPermissions,
+  AGENT_PERMISSION_EFFECTS,
+  AGENT_PERMISSION_KINDS,
+  // the declaration of the local stdio MCP server of a tool
+  readCmoniqMcpServer,
   type CmoniqToolsRegistry,
   type CmoniqIdeToggle,
   type CmoniqToolEnablementQuery,
   type CmoniqToolEntry,
   type CmoniqIdeHook,
+  type CmoniqPushFunction,
+  type CmoniqMcpServer,
+  type CmoniqMcpServerIdeOverride,
+  type JsonConfigRefusalKind,
   type AgentPermissions,
   type AgentPermission,
   type AgentPermissionEffect,
@@ -67,10 +79,14 @@ upsertCmoniqToolEntry(cmoniqToolsPath(), "rizzstructions", {
 | `readJsonConfig(path)` | reads a JSON config file that has to hold an object |
 | `readMergedJsonConfigs(paths, defaults?)` | reads several config files and merges them into one |
 | `writeJsonConfigAtomic(path, data)` | writes a config file in one step, and returns its path |
+| `readJsonFile(path)` | reads a JSON file as the parser reads it, `__proto__` keys included |
+| `JsonConfigError` | the refusal of a JSON file: its `path`, its `kind` and the `value` that was read |
 | `isPlainObject(value)` | tells whether a value is a plain object |
-| `xdgConfigHome(env?)` | the root of the config of the user: `$XDG_CONFIG_HOME`, else `~/.config` |
-| `xdgStateHome(env?)` | the root of the state of the user: `$XDG_STATE_HOME`, else `~/.local/state` |
-| `xdgCacheHome(env?)` | the root of the cache of the user: `$XDG_CACHE_HOME`, else `~/.cache` |
+| `homeDir(env?)` | the home of the user: `$HOME`, else the home of the process |
+| `xdgConfigHome(env?)` | the root of the config of the user: `$XDG_CONFIG_HOME`, else `$HOME/.config` |
+| `xdgStateHome(env?)` | the root of the state of the user: `$XDG_STATE_HOME`, else `$HOME/.local/state` |
+| `xdgCacheHome(env?)` | the root of the cache of the user: `$XDG_CACHE_HOME`, else `$HOME/.cache` |
+| `xdgDataHome(env?)` | the root of the data of the user: `$XDG_DATA_HOME`, else `$HOME/.local/share` |
 | `expandTilde(path)` | replaces the leading `~` of a path with the home of the user |
 | `cmoniqToolsPath(env?)` | the path of the registry of the tools of the machine |
 | `readCmoniqToolsRegistry(path)` | reads the registry of the tools of the machine |
@@ -81,11 +97,13 @@ upsertCmoniqToolEntry(cmoniqToolsPath(), "rizzstructions", {
 | `CMONIQ_DISABLED_ENV` | env var name (`"CMONIQ_DISABLED"`) that disables all Cmoniq runtime hooks and proxy pruning when set to `"1"` |
 | `isCmoniqToolEnabledForIde(registry, query?)` | pure helper evaluating `CMONIQ_DISABLED=1`, top-level `enabled`, `ides[ide].enabled`, `tools[tool].enabled`, and `tools[tool].ides[ide]` |
 | `readAgentPermissions(value, source)` | reads the permissions of a value as the neutral vocabulary |
+| `AGENT_PERMISSION_EFFECTS` | the effects of the vocabulary, in order: `allow`, `ask`, `deny` |
+| `AGENT_PERMISSION_KINDS` | the kinds of the vocabulary, in order: `command`, `mcp`, `readPath` |
 | `readCmoniqMcpServer(value, source)` | validates an optional local stdio `mcpServer` declaration on a tool entry |
 
 The library exports the types `CmoniqToolsRegistry`, `CmoniqIdeToggle`, `CmoniqToolEnablementQuery`,
-`CmoniqToolEntry`, `CmoniqIdeHook`, `CmoniqMcpServer`, `CmoniqMcpServerIdeOverride`,
-`AgentPermissions`, `AgentPermission`, `AgentPermissionEffect`
+`CmoniqToolEntry`, `CmoniqIdeHook`, `CmoniqPushFunction`, `CmoniqMcpServer`, `CmoniqMcpServerIdeOverride`,
+`JsonConfigRefusalKind`, `AgentPermissions`, `AgentPermission`, `AgentPermissionEffect`
 and `AgentPermissionKind` beside the functions.
 
 ## What the library refuses
@@ -99,11 +117,16 @@ cause, the value that was found, and the way out.
 | `readJsonConfig(path)` | a file that is not there, a file that cannot be read, a file that holds no JSON, a file that holds no object |
 | `readMergedJsonConfigs(paths, defaults?)` | the same, for every file of the list |
 | `writeJsonConfigAtomic(path, data)` | a value that JSON cannot hold, a folder that cannot be created, a file that cannot be written |
-| `readCmoniqToolsRegistry(path)` | a registry that is not readable JSON, a registry that holds no tools map, a registry that holds a tool entry that is not an object, invalid `enabled` or `ides` toggle types, a tool whose permissions are not the vocabulary |
-| `writeCmoniqToolsRegistry(path, registry)` | invalid `enabled` or `ides` toggle types, a tool whose permissions are not the vocabulary |
+| `readCmoniqToolsRegistry(path)` | a registry that is not readable JSON, a registry that holds no numeric version, a registry that holds no tools map, a registry that holds a tool entry that is not an object, invalid `enabled` or `ides` toggle types, a tool whose permissions are not the vocabulary, a tool whose `mcpServer` is not the declaration |
+| `writeCmoniqToolsRegistry(path, registry)` | a registry that holds no numeric version, a registry that holds no tools map, invalid `enabled` or `ides` toggle types, a tool whose permissions are not the vocabulary, a tool whose `mcpServer` is not the declaration |
 | `upsertCmoniqToolEntry(path, toolName, entry)` | a registry it does not understand — it is left as it is |
 | `removeCmoniqToolEntry(path, toolName)` | a registry it does not understand — it is left as it is |
 | `readAgentPermissions(value, source)` | a value that is not a list of permissions, a permission that is not an object, a kind or an effect the vocabulary does not know, a resource that is not a text |
+| `readCmoniqMcpServer(value, source)` | a declaration that is not an object, a command that is not a non-empty text, an `args` or an `onlyWhenAbsent` that is not a list of strings, an `ideOverrides` that is not a map of objects |
+
+The refusal of a JSON file is a `JsonConfigError`: it carries the `path` of the file, the
+`kind` of the refusal (`missing`, `unreadable`, `not-json`, `not-object`) and the `value` that
+was read, when the file holds no object.
 
 A registry that is **not there** is an empty registry — no tool has registered itself yet.
 
@@ -139,7 +162,8 @@ other tool of the registry as it is.
       "rizzplay": "/opt/rizzplays/a.json",
       "rizzplays": ["/opt/rizzplays/a.json", "/opt/rizzplays/a.cli.json"],
       "pushFunction": { "entry": "/opt/push.js", "push": "pushRizzplay" },
-      "agentPermissions": [{ "kind": "command", "resource": "rizzstructions", "effect": "allow" }]
+      "agentPermissions": [{ "kind": "command", "resource": "rizzstructions", "effect": "allow" }],
+      "mcpServer": { "command": "rizzstructions", "args": ["mcp"] }
     }
   }
 }
@@ -152,7 +176,8 @@ and per-tool `ides[ide]` control Cmoniq runtime hooks and proxy passthrough (eva
 `pushFunction` names the module that exports the function that writes the rizzplay of the tool
 and the name of that function, the way `ideHooks` names the module of an IDE hook and the name of
 its factory. `rizzplays` names every rizzplay of the tool in the store; `rizzplay` names the
-first of them. A field that the library does not know survives the round trip unchanged.
+first of them. `mcpServer` names the local stdio MCP server of the tool, the way the next
+section describes it. A field that the library does not know survives the round trip unchanged.
 
 ## The neutral vocabulary of the permissions of an agent
 
@@ -186,6 +211,41 @@ that does not hold.
 `readAgentPermissions(value, source)` reads the permissions of a value that was looked up
 somewhere else — the source names the place, so that a refusal names the file and the tool
 the permissions came from. A value that is not there is no permissions at all.
+
+## The declaration of the local MCP server of a tool
+
+A tool that speaks the Model Context Protocol declares its local stdio server in its entry of
+the registry, under `mcpServer`. One source per fact: the command, its arguments, the tools
+whose presence suppresses the wiring, and the per-IDE overrides — so every IDE is wired from
+the same declaration instead of from a writer per tool.
+
+```json
+{
+  "mcpServer": {
+    "command": "rattorney",
+    "args": ["mcp"],
+    "onlyWhenAbsent": ["rizzstructions"],
+    "ideOverrides": {
+      "codex": {
+        "args": ["mcp", "--require-session"],
+        "enabledTools": ["read_request", "validate_request"],
+        "approvalMode": "approve"
+      }
+    }
+  }
+}
+```
+
+`command` is the executable the IDE starts over stdio, and it has to be a non-empty text.
+`args` are the arguments of the executable. `onlyWhenAbsent` names the MCP tools whose
+presence in an IDE suppresses the wiring of this server. `ideOverrides` holds the fields that
+differ per IDE id, and every field of an override is optional.
+
+The registry reads the declaration, keeps it through the round trip, and refuses a
+declaration it does not understand — a server that is read wrong is a server that does not
+start. `readCmoniqMcpServer(value, source)` reads a declaration that was looked up somewhere
+else; the source names the place, so that a refusal names the file and the tool the
+declaration came from. A value that is not there is no declaration at all.
 
 <!-- generated: public-kit.readme-footer -->
 ## Documentation

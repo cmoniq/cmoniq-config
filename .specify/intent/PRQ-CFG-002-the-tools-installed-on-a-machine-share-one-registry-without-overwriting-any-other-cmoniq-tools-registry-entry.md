@@ -29,6 +29,6 @@ Multiple Cmoniq tools (`rattorney`, `rizzstructions`, `squirrelevant`, `tracehou
 
 ## Success evidence
 
-`test/tools-registry.test.ts` verifies that writing or updating one Cmoniq tool preserves every other Cmoniq tool's registry entry and every unknown field, that the tools registry is written as two-space-indented JSON, and that an unreadable or malformed tools registry is refused with an error naming the file, the cause, and the way out, without overwriting the file.
+`test/tools-registry.test.ts` verifies that writing or updating one Cmoniq tool preserves every other Cmoniq tool's registry entry and every unknown field, that the tools registry is written as two-space-indented JSON, and that an unreadable or malformed tools registry is refused with an error naming the file, the cause, and the way out, without overwriting the file. `test/tools-toggles.test.ts`, `test/agent-permissions.test.ts`, and `test/mcp-server.test.ts` verify that the runtime toggles, the permissions, and the local MCP server declaration of a registry entry survive the round trip and are refused when they are malformed.
 
 See [UC-CFG-002](../use-cases/UC-CFG-002-register-update-or-inspect-a-cmoniq-tool-in-the-machines-tools-registry.md).

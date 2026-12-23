@@ -26,6 +26,7 @@ All notable changes to `@cmoniq/cmoniq-config` are documented in this file.
 ### Documentation
 
 - Document runtime off-switch and per-IDE toggle fields, precedence order, and `isCmoniqToolEnabledForIde` in `README.md` and `llms.txt`.
+
 ## 0.2.2 - 2026-12-22
 
 ### changed

@@ -105,6 +105,31 @@ test("a registry that holds no numeric version is a refusal and the registry is 
   }
 })
 
+test("the write refuses a registry that the read would refuse, and leaves the file as it is", () => {
+  const dir = scratch()
+  try {
+    const path = join(dir, "cmoniq-tools.json")
+    const content = JSON.stringify({ version: 1, tools: { a: { package: "@cmoniq/a" } } })
+    writeFileSync(path, content, "utf8")
+
+    assert.throws(
+      () => writeCmoniqToolsRegistry(path, { version: "1" as unknown as number, tools: {} }),
+      /holds a string instead of a numeric version/,
+    )
+    assert.throws(
+      () =>
+        writeCmoniqToolsRegistry(path, {
+          version: 1,
+          tools: undefined as unknown as Record<string, never>,
+        }),
+      /holds no tools map/,
+    )
+    assert.equal(readFileSync(path, "utf8"), content)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test("the refusal of a malformed registry names the file, the cause and the way out", () => {
   const dir = scratch()
   try {

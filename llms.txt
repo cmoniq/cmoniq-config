@@ -2,14 +2,15 @@
 
 > One pure-JSON config layer, XDG path resolver, and installed-tools registry shared across Cmoniq.
 
-Zero-dependency pure-JSON configuration I/O, XDG directory resolution, installed-tools registry (`~/.config/cmoniq/cmoniq-tools.json`), and neutral agent-permission vocabulary shared across Cmoniq tools.
+Zero-dependency pure-JSON configuration I/O, XDG directory resolution, installed-tools registry (`~/.config/cmoniq/cmoniq-tools.json`), neutral agent-permission vocabulary, and declarative local MCP server declarations shared across Cmoniq tools.
 
 ## Entry points
-- [README](README.md): Install, usage, exported API, refusal guarantees, tools registry schema, and agent-permission vocabulary.
+- [README](README.md): Install, usage, exported API, refusal guarantees, tools registry schema, agent-permission vocabulary, and MCP server declaration.
 
 ## TypeScript API
-- `readJsonConfig`, `readMergedJsonConfigs`, `writeJsonConfigAtomic`, `isPlainObject`: Strict, prototype-safe atomic JSON config I/O.
-- `xdgConfigHome`, `xdgStateHome`, `xdgCacheHome`, `expandTilde`: Canonical XDG user directory resolution.
+- `readJsonConfig`, `readMergedJsonConfigs`, `writeJsonConfigAtomic`, `readJsonFile`, `isPlainObject`: Strict, prototype-safe atomic JSON config I/O. A refused file is a `JsonConfigError` that carries its `path`, its `kind` (`missing`, `unreadable`, `not-json`, `not-object`) and the `value` that was read.
+- `homeDir`, `xdgConfigHome`, `xdgStateHome`, `xdgCacheHome`, `xdgDataHome`, `expandTilde`: Canonical XDG user directory resolution, following the `HOME` of the environment they are handed.
 - `cmoniqToolsPath`, `readCmoniqToolsRegistry`, `readCmoniqToolEntry`, `writeCmoniqToolsRegistry`, `upsertCmoniqToolEntry`, `removeCmoniqToolEntry`: Shared machine tools registry helpers (preserving top-level `enabled` and `ides` toggles).
 - `CMONIQ_DISABLED_ENV`, `isCmoniqToolEnabledForIde`: Pure runtime toggle evaluator honoring `CMONIQ_DISABLED=1`, global `enabled`, `ides[ide].enabled`, `tools[tool].enabled`, and `tools[tool].ides[ide]`.
-- `readAgentPermissions`: Validate and read neutral per-tool agent permission proposals.
+- `readAgentPermissions`, `AGENT_PERMISSION_EFFECTS`, `AGENT_PERMISSION_KINDS`: Validate and read neutral per-tool agent permission proposals.
+- `readCmoniqMcpServer`: Validate the optional local stdio `mcpServer` declaration of a tool entry (command, args, `onlyWhenAbsent`, per-IDE overrides).
