@@ -2,6 +2,16 @@
 
 All notable changes to `@cmoniq/cmoniq-config` are documented in this file.
 
+## 0.4.1 - 2026-12-23
+
+### Fixed
+
+- Reject invalid tool registry entries consistently on writes using the same validation rules enforced on reads, and centralize tilde (`~`) home-directory resolution in a single helper.
+
+### Documentation
+
+- Document all exported path helpers, JSON refusal behaviors, and local MCP server declarations across `README.md` and `llms.txt`.
+
 ## 0.4.0 - 2026-12-22
 
 ### Added
