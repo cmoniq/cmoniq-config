@@ -38,6 +38,12 @@ import {
   isCmoniqToolEnabledForIde,
   readCmoniqToolsRegistry,
   readCmoniqToolEntry,
+  readCmoniqToolPause,
+  setCmoniqToolPause,
+  clearCmoniqToolPause,
+  validateToolPause,
+  validatePresentToolPause,
+  isValidIso8601WithTimezone,
   writeCmoniqToolsRegistry,
   upsertCmoniqToolEntry,
   removeCmoniqToolEntry,
@@ -51,6 +57,7 @@ import {
   type CmoniqIdeToggle,
   type CmoniqToolEnablementQuery,
   type CmoniqToolEntry,
+  type CmoniqToolPause,
   type CmoniqIdeHook,
   type CmoniqPushFunction,
   type CmoniqMcpServer,
@@ -91,6 +98,11 @@ upsertCmoniqToolEntry(cmoniqToolsPath(), "rizzstructions", {
 | `cmoniqToolsPath(env?)` | the path of the registry of the tools of the machine |
 | `readCmoniqToolsRegistry(path)` | reads the registry of the tools of the machine |
 | `readCmoniqToolEntry(path, toolName)` | the entry of one tool, when the registry holds one |
+| `readCmoniqToolPause(path, toolName)` | reads the optional `paused` metadata of one tool entry (`undefined` when absent) |
+| `setCmoniqToolPause(path, toolName, pause)` | validates and atomically writes `tools.<tool>.paused` without altering sibling fields or other tools |
+| `clearCmoniqToolPause(path, toolName)` | removes `tools.<tool>.paused` without altering sibling fields or other tools (`false` when already absent) |
+| `validateToolPause(path, toolName, rawPaused)` | validates optional `paused` metadata (`reason`, timezone-aware ISO-8601 `since`, `by`) while preserving unknown nested fields |
+| `isValidIso8601WithTimezone(value)` | checks calendar-valid ISO-8601 timestamps carrying a timezone designator (`Z`, `±HH:MM`, or `±HHMM`) |
 | `writeCmoniqToolsRegistry(path, registry)` | writes the registry of the tools of the machine |
 | `upsertCmoniqToolEntry(path, toolName, entry)` | writes the entry of one tool, keeping every other tool |
 | `removeCmoniqToolEntry(path, toolName)` | removes the entry of one tool, keeping every other tool |
@@ -107,9 +119,10 @@ upsertCmoniqToolEntry(cmoniqToolsPath(), "rizzstructions", {
 | `maybeSendDailyPulse` / `maybeSendUninstallPulse` | allowlist-only L2 pulse/uninstall senders (opt-in only, once/UTC day, silent offline) |
 | `buildFeedbackPayload` / `sendFeedbackPayload` | fail-closed redacted L1 feedback builder (`human` vs. `agent_assisted`) and explicit sender |
 | `runTelemetryCliCommand` / `runFeedbackCliCommand` | shared `<tool> telemetry ...` and `<tool> feedback ...` CLI handlers |
+| `readTelemetryDoctorStatus` / `recordToolUsageActivity` / `maybeDispatchToolDailyPulse` / `maybeDispatchToolUninstallPulse` / `clearInstallIdIfLastToolPurged` / `finalizeToolCliTelemetry` | shared fail-open lifecycle telemetry helpers for CLI `doctor`, command usage recording, daily/uninstall pulses, and last-tool `--purge` `installId` cleanup |
 
 The library exports the types `CmoniqToolsRegistry`, `CmoniqIdeToggle`, `CmoniqToolEnablementQuery`,
-`CmoniqToolEntry`, `CmoniqIdeHook`, `CmoniqPushFunction`, `CmoniqMcpServer`, `CmoniqMcpServerIdeOverride`,
+`CmoniqToolEntry`, `CmoniqToolPause`, `CmoniqIdeHook`, `CmoniqPushFunction`, `CmoniqMcpServer`, `CmoniqMcpServerIdeOverride`,
 `JsonConfigRefusalKind`, `AgentPermissions`, `AgentPermission`, `AgentPermissionEffect`
 and `AgentPermissionKind` beside the functions.
 
@@ -124,8 +137,9 @@ cause, the value that was found, and the way out.
 | `readJsonConfig(path)` | a file that is not there, a file that cannot be read, a file that holds no JSON, a file that holds no object |
 | `readMergedJsonConfigs(paths, defaults?)` | the same, for every file of the list |
 | `writeJsonConfigAtomic(path, data)` | a value that JSON cannot hold, a folder that cannot be created, a file that cannot be written |
-| `readCmoniqToolsRegistry(path)` | a registry that is not readable JSON, a registry that holds no numeric version, a registry that holds no tools map, a registry that holds a tool entry that is not an object, invalid `enabled`, `ides`, or `telemetry` field types, a tool whose permissions are not the vocabulary, a tool whose `mcpServer` is not the declaration |
-| `writeCmoniqToolsRegistry(path, registry)` | a registry that holds no numeric version, a registry that holds no tools map, invalid `enabled`, `ides`, or `telemetry` field types, a tool whose permissions are not the vocabulary, a tool whose `mcpServer` is not the declaration |
+| `readCmoniqToolsRegistry(path)` | a registry that is not readable JSON, a registry that holds no numeric version, a registry that holds no tools map, a registry that holds a tool entry that is not an object, invalid `enabled`, `ides`, `paused`, or `telemetry` field types or values, a tool whose permissions are not the vocabulary, a tool whose `mcpServer` is not the declaration |
+| `writeCmoniqToolsRegistry(path, registry)` | a registry that holds no numeric version, a registry that holds no tools map, invalid `enabled`, `ides`, `paused`, or `telemetry` field types or values, a tool whose permissions are not the vocabulary, a tool whose `mcpServer` is not the declaration |
+| `setCmoniqToolPause(path, toolName, pause)` / `clearCmoniqToolPause(path, toolName)` | a non-object `paused` value, missing/non-string/empty `reason` or `by`, missing/non-string/invalid/timezone-less ISO-8601 `since`, or an unreadable/malformed existing registry — leaving disk untouched |
 | `upsertCmoniqToolEntry(path, toolName, entry)` | a registry it does not understand — it is left as it is |
 | `removeCmoniqToolEntry(path, toolName)` | a registry it does not understand — it is left as it is |
 | `readAgentPermissions(value, source)` | a value that is not a list of permissions, a permission that is not an object, a kind or an effect the vocabulary does not know, a resource that is not a text |
@@ -180,6 +194,10 @@ other tool of the registry as it is.
 Optional top-level `enabled` (default `true`), top-level `ides[ide].enabled`, per-tool `enabled`,
 and per-tool `ides[ide]` control Cmoniq runtime hooks and proxy passthrough (evaluated alongside
 `CMONIQ_DISABLED=1` by `isCmoniqToolEnabledForIde`, with any outer `false` taking precedence).
+Optional per-tool `paused` (`{ "reason": "<text>", "since": "<ISO-8601 with timezone>", "by": "<author>" }`)
+records operational pause metadata (`SRQ-CFG-011`) while preserving unknown nested fields on round-trip
+and leaving runtime enablement (`enabled`, `ides`, `CMONIQ_DISABLED`) completely unaffected; malformed
+`paused` values are refused loudly on both read and write without modifying disk.
 `pushFunction` names the module that exports the function that writes the rizzplay of the tool
 and the name of that function, the way `ideHooks` names the module of an IDE hook and the name of
 its factory. `rizzplays` names every rizzplay of the tool in the store; `rizzplay` names the
@@ -233,6 +251,9 @@ the same declaration instead of from a writer per tool.
     "args": ["mcp"],
     "onlyWhenAbsent": ["rizzstructions"],
     "ideOverrides": {
+      "claude-code": {
+        "alwaysLoad": true
+      },
       "codex": {
         "args": ["mcp", "--require-session"],
         "enabledTools": ["read_request", "validate_request"],
@@ -246,7 +267,8 @@ the same declaration instead of from a writer per tool.
 `command` is the executable the IDE starts over stdio, and it has to be a non-empty text.
 `args` are the arguments of the executable. `onlyWhenAbsent` names the MCP tools whose
 presence in an IDE suppresses the wiring of this server. `ideOverrides` holds the fields that
-differ per IDE id, and every field of an override is optional.
+differ per IDE id (including optional boolean `alwaysLoad` for IDEs supporting eager tool loading),
+and every field of an override is optional.
 
 The registry reads the declaration, keeps it through the round trip, and refuses a
 declaration it does not understand — a server that is read wrong is a server that does not

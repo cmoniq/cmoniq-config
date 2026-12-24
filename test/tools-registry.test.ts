@@ -322,3 +322,24 @@ test("permissions that are not the vocabulary are a refusal and the registry is 
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test("a valid paused field survives registry read and write round-trips", () => {
+  const dir = scratch()
+  try {
+    const path = join(dir, "cmoniq-tools.json")
+    const paused = {
+      reason: "manual deployment window",
+      since: "2026-12-24T01:30:00+01:00",
+      by: "simon",
+      note: "keep-nested",
+    }
+    upsertCmoniqToolEntry(path, "taskybara", {
+      package: "@cmoniq/cmoniq-taskybara",
+      paused,
+    })
+    const registry = readCmoniqToolsRegistry(path)
+    assert.deepEqual(registry.tools["taskybara"]?.paused, paused)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

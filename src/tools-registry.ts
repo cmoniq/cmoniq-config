@@ -16,6 +16,11 @@ import { readJsonFile } from "./json-file.js"
 import { writeJsonConfigAtomic } from "./json-config.js"
 import { readRegistryTelemetry, type CmoniqTelemetryConfig } from "./telemetry-config.js"
 import {
+  validatePresentToolPause,
+  validateToolPause,
+  type CmoniqToolPause,
+} from "./tools-pause.js"
+import {
   readRegistryEnabled,
   readRegistryIdes,
   validateToolToggles,
@@ -23,6 +28,7 @@ import {
 } from "./tools-toggles.js"
 import { xdgConfigHome } from "./xdg-paths.js"
 
+export type { CmoniqToolPause } from "./tools-pause.js"
 export type { CmoniqIdeToggle } from "./tools-toggles.js"
 
 /** The folder of the registry under the config root of the user. */
@@ -107,6 +113,8 @@ export interface CmoniqToolEntry {
   readonly agentPermissions?: AgentPermissions
   /** Optional local stdio MCP server declaration wired on opt-in by `ide-adapter mcp`. */
   readonly mcpServer?: CmoniqMcpServer
+  /** Optional operational pause metadata (`reason`, timezone-aware ISO-8601 `since`, `by`). */
+  readonly paused?: CmoniqToolPause
   /** The fields of the tool that this library does not know. */
   readonly [field: string]: unknown
 }
@@ -170,6 +178,7 @@ export function readCmoniqToolsRegistry(path: string): CmoniqToolsRegistry {
   for (const [name, entry] of Object.entries(rawTools)) {
     if (!isPlainObject(entry)) throw new Error(toolEntryRefusal(path, name, entry))
     validateToolToggles(path, name, entry)
+    validateToolPause(path, name, entry["paused"])
     readAgentPermissions(entry["agentPermissions"], `the tool "${name}" of ${path}`)
     readCmoniqMcpServer(entry["mcpServer"], `the tool "${name}" of ${path}`)
   }
@@ -220,7 +229,46 @@ export function isCmoniqToolEnabledForIde(
  * when the tools registry file is not there: no tool has registered itself yet.
  */
 export function readCmoniqToolEntry(path: string, toolName: string): CmoniqToolEntry | undefined {
-  return readCmoniqToolsRegistry(path).tools[toolName]
+  const tools = readCmoniqToolsRegistry(path).tools
+  return Object.hasOwn(tools, toolName) ? tools[toolName] : undefined
+}
+
+/** Read the optional `paused` metadata of one tool entry, returning `undefined` when absent. */
+export function readCmoniqToolPause(path: string, toolName: string): CmoniqToolPause | undefined {
+  return readCmoniqToolEntry(path, toolName)?.paused
+}
+
+/**
+ * Write the `paused` metadata of one tool entry without altering sibling fields or other tools.
+ *
+ * Refuses malformed pause objects or unreadable existing registries without modifying disk.
+ */
+export function setCmoniqToolPause(path: string, toolName: string, pause: CmoniqToolPause): string {
+  const validated = validatePresentToolPause(path, toolName, pause)
+  const registry = readCmoniqToolsRegistry(path)
+  const existing = Object.hasOwn(registry.tools, toolName) ? registry.tools[toolName] : undefined
+  const nextEntry: CmoniqToolEntry = { ...(existing ?? {}), paused: validated }
+  writeCmoniqToolsRegistry(path, { ...registry, tools: { ...registry.tools, [toolName]: nextEntry } })
+  return path
+}
+
+/**
+ * Remove the `paused` field from one tool entry without altering sibling fields or other tools.
+ *
+ * Returns `false` without rewriting the file when `paused` is already absent. Refuses unreadable
+ * or malformed existing registries without modifying disk.
+ */
+export function clearCmoniqToolPause(path: string, toolName: string): boolean {
+  const registry = readCmoniqToolsRegistry(path)
+  if (!Object.hasOwn(registry.tools, toolName)) return false
+  const existing = registry.tools[toolName]
+  if (existing === undefined || !Object.hasOwn(existing, "paused") || existing.paused === undefined) {
+    return false
+  }
+  const nextEntry = { ...existing }
+  delete nextEntry["paused"]
+  writeCmoniqToolsRegistry(path, { ...registry, tools: { ...registry.tools, [toolName]: nextEntry } })
+  return true
 }
 
 /**
@@ -240,7 +288,9 @@ export function writeCmoniqToolsRegistry(path: string, registry: CmoniqToolsRegi
   readRegistryIdes(path, registry.ides)
   readRegistryTelemetry(registry.telemetry, path)
   for (const [name, entry] of Object.entries(registry.tools)) {
+    if (!isPlainObject(entry)) throw new Error(toolEntryRefusal(path, name, entry))
     validateToolToggles(path, name, entry)
+    validateToolPause(path, name, entry.paused)
     readAgentPermissions(entry.agentPermissions, `the tool "${name}" of ${path}`)
     readCmoniqMcpServer(entry.mcpServer, `the tool "${name}" of ${path}`)
   }
