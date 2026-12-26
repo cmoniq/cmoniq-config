@@ -26,6 +26,7 @@ import {
   validateToolToggles,
   type CmoniqIdeToggle,
 } from "./tools-toggles.js"
+import { validateToolUiUrl } from "./tools-ui-url.js"
 import { xdgConfigHome } from "./xdg-paths.js"
 
 export type { CmoniqToolPause } from "./tools-pause.js"
@@ -115,6 +116,8 @@ export interface CmoniqToolEntry {
   readonly mcpServer?: CmoniqMcpServer
   /** Optional operational pause metadata (`reason`, timezone-aware ISO-8601 `since`, `by`). */
   readonly paused?: CmoniqToolPause
+  /** Optional base HTTP(S) URL of this tool's web cockpit UI for cross-cockpit deep links. */
+  readonly uiUrl?: string
   /** The fields of the tool that this library does not know. */
   readonly [field: string]: unknown
 }
@@ -179,6 +182,7 @@ export function readCmoniqToolsRegistry(path: string): CmoniqToolsRegistry {
     if (!isPlainObject(entry)) throw new Error(toolEntryRefusal(path, name, entry))
     validateToolToggles(path, name, entry)
     validateToolPause(path, name, entry["paused"])
+    validateToolUiUrl(entry["uiUrl"], `the tool "${name}" of ${path}`)
     readAgentPermissions(entry["agentPermissions"], `the tool "${name}" of ${path}`)
     readCmoniqMcpServer(entry["mcpServer"], `the tool "${name}" of ${path}`)
   }
@@ -291,6 +295,7 @@ export function writeCmoniqToolsRegistry(path: string, registry: CmoniqToolsRegi
     if (!isPlainObject(entry)) throw new Error(toolEntryRefusal(path, name, entry))
     validateToolToggles(path, name, entry)
     validateToolPause(path, name, entry.paused)
+    validateToolUiUrl(entry.uiUrl, `the tool "${name}" of ${path}`)
     readAgentPermissions(entry.agentPermissions, `the tool "${name}" of ${path}`)
     readCmoniqMcpServer(entry.mcpServer, `the tool "${name}" of ${path}`)
   }

@@ -15,11 +15,11 @@ export type AgentPermissionEffect = "allow" | "ask" | "deny"
 /** The effects of the vocabulary, in the order a reader of them meets them. */
 export const AGENT_PERMISSION_EFFECTS: readonly AgentPermissionEffect[] = ["allow", "ask", "deny"]
 
-/** What an agent may do with a tool: a command, an MCP server or a path it may read. */
-export type AgentPermissionKind = "command" | "mcp" | "readPath"
+/** What an agent may do with a tool: a command, an MCP server, a path it may read, or a sub-agent. */
+export type AgentPermissionKind = "command" | "mcp" | "readPath" | "subagent"
 
 /** The kinds of the vocabulary, in the order a reader of them meets them. */
-export const AGENT_PERMISSION_KINDS: readonly AgentPermissionKind[] = ["command", "mcp", "readPath"]
+export const AGENT_PERMISSION_KINDS: readonly AgentPermissionKind[] = ["command", "mcp", "readPath", "subagent"]
 
 /** One permission of an agent: what it may do, with which resource and with which effect. */
 export interface AgentPermission {
@@ -64,7 +64,7 @@ function isAgentPermissionEffect(value: unknown): value is AgentPermissionEffect
 
 /** Whether a value is one of the kinds of the vocabulary. */
 function isAgentPermissionKind(value: unknown): value is AgentPermissionKind {
-  return value === "command" || value === "mcp" || value === "readPath"
+  return value === "command" || value === "mcp" || value === "readPath" || value === "subagent"
 }
 
 /** The refusal of a value that is not a list of permissions. */

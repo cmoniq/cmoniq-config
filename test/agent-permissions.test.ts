@@ -15,6 +15,8 @@ test("the permissions of a value are read as the neutral vocabulary", () => {
       { kind: "command", resource: "rattorney", effect: "allow" },
       { kind: "mcp", resource: "rattorney/*", effect: "ask" },
       { kind: "readPath", resource: "~/.local/state/rattorney", effect: "deny" },
+      { kind: "subagent", resource: "*", effect: "deny" },
+      { kind: "subagent", resource: "image-generator", effect: "allow" },
     ],
     source,
   )
@@ -22,6 +24,8 @@ test("the permissions of a value are read as the neutral vocabulary", () => {
     { kind: "command", resource: "rattorney", effect: "allow" },
     { kind: "mcp", resource: "rattorney/*", effect: "ask" },
     { kind: "readPath", resource: "~/.local/state/rattorney", effect: "deny" },
+    { kind: "subagent", resource: "*", effect: "deny" },
+    { kind: "subagent", resource: "image-generator", effect: "allow" },
   ])
 })
 
@@ -49,7 +53,7 @@ test("a kind the vocabulary does not know is refused", () => {
     () => readAgentPermissions([{ kind: "tools", resource: "rattorney", effect: "allow" }], source),
     (error: Error) => {
       assert.match(error.message, /ERROR: the permission 1 of the tool "rattorney" of .* holds the kind "tools"/)
-      assert.match(error.message, /the kinds are command, mcp, readPath\./)
+      assert.match(error.message, /the kinds are command, mcp, readPath, subagent\./)
       return true
     },
   )

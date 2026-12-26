@@ -2,6 +2,17 @@
 
 All notable changes to `@cmoniq/cmoniq-config` are documented in this file.
 
+## 0.7.0 - 2026-12-26
+
+### added
+
+- add subagent kind to neutral agent permission vocabulary (SRQ-CFG-006)
+- add validated uiUrl cockpit discovery to tools registry (SRQ-CFG-004)
+
+### Documentation
+
+- document subagent permission kind (SRQ-CFG-006)
+
 ## 0.6.0 - 2026-12-26
 
 ### Added

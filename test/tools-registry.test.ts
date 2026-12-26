@@ -311,11 +311,11 @@ test("permissions that are not the vocabulary are a refusal and the registry is 
     writeFileSync(path, content, "utf8")
     assert.throws(
       () => readCmoniqToolsRegistry(path),
-      /holds the kind "tools"; the kinds are command, mcp, readPath\./,
+      /holds the kind "tools"; the kinds are command, mcp, readPath, subagent\./,
     )
     assert.throws(
       () => upsertCmoniqToolEntry(path, "new", { package: "@cmoniq/new" }),
-      /holds the kind "tools"; the kinds are command, mcp, readPath\./,
+      /holds the kind "tools"; the kinds are command, mcp, readPath, subagent\./,
     )
     assert.equal(readFileSync(path, "utf8"), content)
   } finally {

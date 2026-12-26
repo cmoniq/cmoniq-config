@@ -97,6 +97,8 @@ upsertCmoniqToolEntry(cmoniqToolsPath(), "rizzstructions", {
 | `expandTilde(path)` | replaces the leading `~` of a path with the home of the user |
 | `cmoniqToolsPath(env?)` | the path of the registry of the tools of the machine |
 | `readCmoniqToolsRegistry(path)` | reads the registry of the tools of the machine |
+| `readCmoniqUiUrls(path)` | reads normalized `http:`/`https:` `uiUrl` cockpit base URLs declared by registered tools |
+| `validateToolUiUrl(raw, context)` | validates a tool `uiUrl` (`http:`/`https:`, strips trailing `/`, refuses bad schemes loudly) |
 | `readCmoniqToolEntry(path, toolName)` | the entry of one tool, when the registry holds one |
 | `readCmoniqToolPause(path, toolName)` | reads the optional `paused` metadata of one tool entry (`undefined` when absent) |
 | `setCmoniqToolPause(path, toolName, pause)` | validates and atomically writes `tools.<tool>.paused` without altering sibling fields or other tools |
@@ -110,7 +112,7 @@ upsertCmoniqToolEntry(cmoniqToolsPath(), "rizzstructions", {
 | `isCmoniqToolEnabledForIde(registry, query?)` | pure helper evaluating `CMONIQ_DISABLED=1`, top-level `enabled`, `ides[ide].enabled`, `tools[tool].enabled`, and `tools[tool].ides[ide]` |
 | `readAgentPermissions(value, source)` | reads the permissions of a value as the neutral vocabulary |
 | `AGENT_PERMISSION_EFFECTS` | the effects of the vocabulary, in order: `allow`, `ask`, `deny` |
-| `AGENT_PERMISSION_KINDS` | the kinds of the vocabulary, in order: `command`, `mcp`, `readPath` |
+| `AGENT_PERMISSION_KINDS` | the kinds of the vocabulary, in order: `command`, `mcp`, `readPath`, `subagent` |
 | `readCmoniqMcpServer(value, source)` | validates an optional local stdio `mcpServer` declaration on a tool entry |
 | `resolveTelemetryConfig(registry)` | resolves normalized opt-in `telemetry` defaults (`dailyPulse: false`, `checkIns: true`, `installId: null`) |
 | `evaluateTelemetrySuppression(env?)` | evaluates `DO_NOT_TRACK=1`, `CMONIQ_TELEMETRY=0`, `CMONIQ_DISABLED=1`, and `CI=true\|1` |
@@ -207,13 +209,13 @@ section describes it. A field that the library does not know survives the round 
 ## The neutral vocabulary of the permissions of an agent
 
 One vocabulary for every IDE: a permission says what an agent may do with a command, with an
-MCP server or with a path, and every IDE translates the permission into its own format. The
+MCP server, with a path, or with a sub-agent, and every IDE translates the permission into its own format. The
 vocabulary knows no IDE and names no person — it is the part of the agent settings that every
 tool and every developer can read.
 
 ```ts
 type AgentPermissionEffect = "allow" | "ask" | "deny"
-type AgentPermissionKind = "command" | "mcp" | "readPath"
+type AgentPermissionKind = "command" | "mcp" | "readPath" | "subagent"
 
 interface AgentPermission {
   readonly kind: AgentPermissionKind
