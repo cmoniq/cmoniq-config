@@ -2,6 +2,17 @@
 
 All notable changes to `@cmoniq/cmoniq-config` are documented in this file.
 
+## 0.6.0 - 2026-12-26
+
+### Added
+
+- Add structured per-tool operational `paused` metadata helpers (`readCmoniqToolPause`, `setCmoniqToolPause`, `clearCmoniqToolPause`, `validateToolPause`, `validatePresentToolPause`, and `CmoniqToolPause`) in `cmoniq-tools.json` without affecting runtime enablement.
+- Export `isValidIso8601WithTimezone` for strict calendar-valid ISO-8601 timestamp validation with required timezone designators.
+
+### Documentation
+
+- Document the per-tool `paused` registry schema, helpers, validation refusals, and `isValidIso8601WithTimezone` in `README.md` and `llms.txt`.
+
 ## 0.5.0 - 2026-12-23
 
 ### Added
