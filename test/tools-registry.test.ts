@@ -4,10 +4,13 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 import {
+  clearCmoniqToolPause,
   cmoniqToolsPath,
+  enableTelemetryDailyPulse,
   readCmoniqToolEntry,
   readCmoniqToolsRegistry,
   removeCmoniqToolEntry,
+  setCmoniqToolPause,
   upsertCmoniqToolEntry,
   writeCmoniqToolsRegistry,
 } from "../src/index.js"
@@ -339,6 +342,51 @@ test("a valid paused field survives registry read and write round-trips", () => 
     })
     const registry = readCmoniqToolsRegistry(path)
     assert.deepEqual(registry.tools["taskybara"]?.paused, paused)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("unknown top-level registry fields survive read, write, upsert, pause, telemetry, and remove round trips", () => {
+  const dir = scratch()
+  try {
+    const path = join(dir, "cmoniq-tools.json")
+    const schemaMeta = { cmoniqConfigVersion: "0.9.0", rootFields: ["version", "schemaMeta", "tools"] }
+    const futureFlags = ["alpha", "beta"]
+    writeFileSync(path, JSON.stringify({ version: 1, schemaMeta, futureFlags, policyFile: null, tools: { existing: { package: "@cmoniq/existing" } } }), "utf8")
+    const initial = readCmoniqToolsRegistry(path)
+    assert.deepEqual(initial["schemaMeta"], schemaMeta)
+    assert.deepEqual(initial["futureFlags"], futureFlags)
+    assert.equal(initial["policyFile"], null)
+    upsertCmoniqToolEntry(path, "rattorney", { package: "@cmoniq/cmoniq-rattorney" })
+    setCmoniqToolPause(path, "rattorney", { reason: "test pause", since: "2026-12-27T17:00:00Z", by: "simon" })
+    clearCmoniqToolPause(path, "rattorney")
+    enableTelemetryDailyPulse(path, { generateId: () => "11111111-1111-4111-8111-111111111111" })
+    removeCmoniqToolEntry(path, "rattorney")
+    const onDisk = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>
+    assert.deepEqual(onDisk["schemaMeta"], schemaMeta)
+    assert.deepEqual(onDisk["futureFlags"], futureFlags)
+    assert.equal(onDisk["policyFile"], null)
+    assert.deepEqual((onDisk["tools"] as Record<string, unknown>)["existing"], { package: "@cmoniq/existing" })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("a top-level __proto__ key is omitted while keeping unknown top-level keys and a tool named __proto__", () => {
+  const dir = scratch()
+  try {
+    const path = join(dir, "cmoniq-tools.json")
+    writeFileSync(path, '{"version":1,"__proto__":{"polluted":true},"schemaMeta":{"rev":2},"tools":{"__proto__":{"package":"@cmoniq/a"}}}', "utf8")
+    const registry = readCmoniqToolsRegistry(path)
+    assert.equal(Object.hasOwn(registry, "__proto__"), false)
+    assert.deepEqual(registry["schemaMeta"], { rev: 2 })
+    assert.equal(Object.hasOwn(registry.tools, "__proto__"), true)
+    upsertCmoniqToolEntry(path, "b", { package: "@cmoniq/b" })
+    const parsed = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>
+    assert.equal(Object.hasOwn(parsed, "__proto__"), false)
+    assert.deepEqual(parsed["schemaMeta"], { rev: 2 })
+    assert.equal(Object.hasOwn(parsed["tools"] as Record<string, unknown>, "__proto__"), true)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

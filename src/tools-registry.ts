@@ -45,6 +45,9 @@ const REGISTRY_FILE = "cmoniq-tools.json"
 /** The version of the format of the registry. */
 const REGISTRY_VERSION = 1
 
+/** Top-level keys known and validated directly by this version of `cmoniq-config`. */
+const KNOWN_REGISTRY_KEYS = new Set(["version", "enabled", "ides", "telemetry", "tools"])
+
 /** Environment variable that disables all Cmoniq runtime hooks and proxy pruning when set to `"1"`. */
 export const CMONIQ_DISABLED_ENV = "CMONIQ_DISABLED"
 
@@ -152,6 +155,8 @@ export interface CmoniqToolsRegistry {
   readonly telemetry?: CmoniqTelemetryConfig
   /** The entry of every tool of the machine, by the name of the tool. */
   readonly tools: Record<string, CmoniqToolEntry>
+  /** Unknown top-level fields preserved across round trips for forward compatibility. */
+  readonly [field: string]: unknown
 }
 
 /** The path of the registry of the tools of the machine. */
@@ -197,15 +202,17 @@ export function readCmoniqToolsRegistry(path: string): CmoniqToolsRegistry {
     readCmoniqMcpServer(entry["mcpServer"], `the tool "${name}" of ${path}`)
   }
 
-  // The map of the tools is copied with a spread, so a tool named `__proto__` stays a tool
-  // of the map instead of becoming the prototype of it - and the write of the registry keeps
-  // it, like every other tool.
+  // Unknown top-level fields survive round trips so an older tool never strips keys written
+  // by a newer cmoniq-config version; top-level `__proto__` is omitted to guard prototypes,
+  // while the tools map keeps any tool named `__proto__` as ordinary data via object spread.
+  const unknownTopLevel = collectUnknownTopLevelFields(document)
   const tools = { ...rawTools } as Record<string, CmoniqToolEntry>
   return {
     version,
     ...(enabled === undefined ? {} : { enabled }),
     ...(ides === undefined ? {} : { ides }),
     ...(telemetry === undefined ? {} : { telemetry }),
+    ...unknownTopLevel,
     tools,
   }
 }
@@ -311,7 +318,26 @@ export function writeCmoniqToolsRegistry(path: string, registry: CmoniqToolsRegi
     readAgentPermissions(entry.agentPermissions, `the tool "${name}" of ${path}`)
     readCmoniqMcpServer(entry.mcpServer, `the tool "${name}" of ${path}`)
   }
-  return writeJsonConfigAtomic(path, registry)
+  const unknownTopLevel = collectUnknownTopLevelFields(registry)
+  const sanitized: CmoniqToolsRegistry = {
+    version: registry.version,
+    ...(registry.enabled === undefined ? {} : { enabled: registry.enabled }),
+    ...(registry.ides === undefined ? {} : { ides: registry.ides }),
+    ...(registry.telemetry === undefined ? {} : { telemetry: registry.telemetry }),
+    ...unknownTopLevel,
+    tools: { ...registry.tools },
+  }
+  return writeJsonConfigAtomic(path, sanitized)
+}
+
+/** Collect unknown top-level registry keys while omitting `__proto__`. */
+function collectUnknownTopLevelFields(document: Record<string, unknown>): Record<string, unknown> {
+  const unknownFields: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(document)) {
+    if (key === "__proto__" || KNOWN_REGISTRY_KEYS.has(key)) continue
+    unknownFields[key] = value
+  }
+  return unknownFields
 }
 
 /** Write the entry of one tool into the registry, keeping every other tool as it is. */

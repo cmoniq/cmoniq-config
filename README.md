@@ -210,7 +210,9 @@ and leaving runtime enablement (`enabled`, `ides`, `CMONIQ_DISABLED`) completely
 and the name of that function, the way `ideHooks` names the module of an IDE hook and the name of
 its factory. `rizzplays` names every rizzplay of the tool in the store; `rizzplay` names the
 first of them. `mcpServer` names the local stdio MCP server of the tool, the way the next
-section describes it. A field that the library does not know survives the round trip unchanged.
+section describes it. Unknown fields — both at the top level of `cmoniq-tools.json` (excluding
+top-level `__proto__`) and inside tool entries — survive the round trip unchanged so older tools
+never strip fields added by newer versions of cmoniq-config.
 
 ## The neutral vocabulary of the permissions of an agent
 
