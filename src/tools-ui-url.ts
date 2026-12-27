@@ -1,14 +1,38 @@
 /**
- * Optional local or remote web UI base URL of a Cmoniq tool in `cmoniq-tools.json`.
+ * Optional web UI registration metadata of a Cmoniq tool in `cmoniq-tools.json`.
  *
- * One validated field lets sibling cockpits (Reqcoon, Rizzstructions Studio, Rattorney,
- * Wotter) discover each other from the shared machine registry without hardcoding ports
- * or duplicating URLs across per-repo configs.
+ * One validated set of fields (`uiUrl`, optional `uiLabel`, optional `uiHealthPath`)
+ * lets sibling Cmoniq cockpits discover each other dynamically from the shared machine
+ * registry without hardcoding ports or tool lists across packages.
  */
 import { describeValue } from "./describe-value.js"
-import { readCmoniqToolsRegistry } from "./tools-registry.js"
+import { readCmoniqToolsRegistry, upsertCmoniqToolEntry, type CmoniqToolEntry } from "./tools-registry.js"
 
 const ALLOWED_UI_PROTOCOLS = new Set(["http:", "https:"])
+
+/** Normalized UI registration entry read from `cmoniq-tools.json`. */
+export interface CmoniqToolUiEntry {
+  readonly tool: string
+  readonly url: string
+  readonly label: string
+  readonly healthPath?: string
+}
+
+/** Input accepted by `setCmoniqToolUi`. */
+export interface SetCmoniqToolUiInput {
+  readonly uiUrl: string
+  readonly uiLabel?: string
+  readonly uiHealthPath?: string
+  readonly package?: string
+}
+
+/** Options for reading registered UI entries from `cmoniq-tools.json`. */
+export interface ReadCmoniqToolUisOptions {
+  /** Omit this tool key (used by a UI discovering its siblings). */
+  readonly excludeTool?: string
+  /** Include entries with `enabled === false` (defaults to `false`). */
+  readonly includeDisabled?: boolean
+}
 
 /**
  * Validate an optional `uiUrl` field on a tool entry and strip trailing slashes.
@@ -44,6 +68,46 @@ export function validateToolUiUrl(raw: unknown, context: string): string | undef
 }
 
 /**
+ * Validate an optional human-readable `uiLabel` field on a tool entry.
+ *
+ * Returns `undefined` when absent. Refuses non-string or blank values loudly.
+ */
+export function validateToolUiLabel(raw: unknown, context: string): string | undefined {
+  if (raw === undefined) return undefined
+  if (typeof raw !== "string" || raw.trim().length === 0) {
+    throw new Error(
+      `ERROR: ${context} holds ${describeValue(raw)} instead of a non-empty uiLabel string.\n` +
+        `  Set "uiLabel" to a non-empty display name, or omit it.`,
+    )
+  }
+  return raw.trim()
+}
+
+/**
+ * Validate an optional `uiHealthPath` field on a tool entry (e.g. `"/healthz"`, `"/api/health"`).
+ *
+ * Returns `undefined` when absent. Refuses non-strings, whitespace, or paths not starting
+ * with a single `/`.
+ */
+export function validateToolUiHealthPath(raw: unknown, context: string): string | undefined {
+  if (raw === undefined) return undefined
+  if (typeof raw !== "string" || raw.trim().length === 0) {
+    throw new Error(
+      `ERROR: ${context} holds ${describeValue(raw)} instead of a uiHealthPath starting with "/".\n` +
+        `  Set "uiHealthPath" to a relative HTTP path like "/healthz", or omit it.`,
+    )
+  }
+  const trimmed = raw.trim()
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || /\s/.test(trimmed)) {
+    throw new Error(
+      `ERROR: ${context} uiHealthPath "${trimmed}" must be a single-leading-slash HTTP path without whitespace.\n` +
+        `  Set "uiHealthPath" to a path like "/healthz" or "/api/health", or omit it.`,
+    )
+  }
+  return trimmed
+}
+
+/**
  * Read every tool's validated `uiUrl` from `cmoniq-tools.json` (tool name → base URL
  * without trailing slash). Returns `{}` when the registry file does not exist yet.
  */
@@ -55,4 +119,90 @@ export function readCmoniqUiUrls(path: string): Readonly<Record<string, string>>
     if (validated) urls[name] = validated
   }
   return urls
+}
+
+/**
+ * Read every registered tool declaring a `uiUrl` in `cmoniq-tools.json` along with its
+ * normalized display label and optional health probe path.
+ */
+export function readCmoniqToolUis(
+  path: string,
+  options: ReadCmoniqToolUisOptions = {},
+): readonly CmoniqToolUiEntry[] {
+  const registry = readCmoniqToolsRegistry(path)
+  const includeDisabled = options.includeDisabled === true
+  const entries: CmoniqToolUiEntry[] = []
+  for (const [name, entry] of Object.entries(registry.tools)) {
+    if (options.excludeTool && name === options.excludeTool) continue
+    if (!includeDisabled && entry.enabled === false) continue
+    const url = validateToolUiUrl(entry.uiUrl, `the tool "${name}" of ${path}`)
+    if (!url) continue
+    const label = validateToolUiLabel(entry.uiLabel, `the tool "${name}" of ${path}`) ?? name
+    const healthPath = validateToolUiHealthPath(entry.uiHealthPath, `the tool "${name}" of ${path}`)
+    entries.push({
+      tool: name,
+      url,
+      label,
+      ...(healthPath ? { healthPath } : {}),
+    })
+  }
+  return entries
+}
+
+/**
+ * Atomically write `uiUrl` (and optional `uiLabel` / `uiHealthPath`) on one tool entry
+ * in `cmoniq-tools.json` while preserving every sibling field and every other tool.
+ */
+export function setCmoniqToolUi(
+  path: string,
+  toolName: string,
+  input: SetCmoniqToolUiInput,
+): string {
+  const context = `the tool "${toolName}" of ${path}`
+  const uiUrl = validateToolUiUrl(input.uiUrl, context)
+  if (!uiUrl) {
+    throw new Error(`ERROR: ${context} requires a valid http(s) uiUrl.`)
+  }
+  const uiLabel = validateToolUiLabel(input.uiLabel, context)
+  const uiHealthPath = validateToolUiHealthPath(input.uiHealthPath, context)
+
+  const registry = readCmoniqToolsRegistry(path)
+  const existing = Object.hasOwn(registry.tools, toolName) ? registry.tools[toolName] : undefined
+  const nextEntry: CmoniqToolEntry = {
+    ...(existing ?? {}),
+    ...(input.package && !existing?.package ? { package: input.package } : {}),
+    uiUrl,
+    ...(uiLabel ? { uiLabel } : {}),
+    ...(uiHealthPath ? { uiHealthPath } : {}),
+  }
+  return upsertCmoniqToolEntry(path, toolName, nextEntry)
+}
+
+/**
+ * Remove `uiUrl`, `uiLabel`, and `uiHealthPath` from one tool entry without removing
+ * sibling fields or other tools. When `onlyIfUrlMatches` is given, skips removal if
+ * another URL has since replaced it.
+ */
+export function clearCmoniqToolUi(
+  path: string,
+  toolName: string,
+  options: { readonly onlyIfUrlMatches?: string } = {},
+): boolean {
+  const registry = readCmoniqToolsRegistry(path)
+  if (!Object.hasOwn(registry.tools, toolName)) return false
+  const existing = registry.tools[toolName]
+  if (!existing || existing.uiUrl === undefined) return false
+
+  if (options.onlyIfUrlMatches !== undefined) {
+    const current = validateToolUiUrl(existing.uiUrl, `the tool "${toolName}" of ${path}`)
+    const wanted = validateToolUiUrl(options.onlyIfUrlMatches, `onlyIfUrlMatches for "${toolName}"`)
+    if (current !== wanted) return false
+  }
+
+  const nextEntry: Record<string, unknown> = { ...existing }
+  delete nextEntry["uiUrl"]
+  delete nextEntry["uiLabel"]
+  delete nextEntry["uiHealthPath"]
+  upsertCmoniqToolEntry(path, toolName, nextEntry as CmoniqToolEntry)
+  return true
 }

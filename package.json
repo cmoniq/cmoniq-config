@@ -1,7 +1,15 @@
 {
   "name": "@cmoniq/cmoniq-config",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Canonical JSON config and installed-tools manifest helper",
+  "keywords": [
+    "cmoniq",
+    "ai-coding-agents",
+    "developer-tools",
+    "local-first",
+    "cli",
+    "typescript"
+  ],
   "license": "Apache-2.0",
   "type": "module",
   "main": "./dist/src/index.js",

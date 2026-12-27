@@ -1,11 +1,13 @@
-# @cmoniq/cmoniq-config
+<!-- generated: public-kit.llms-header -->
+# cmoniq-config (@cmoniq/cmoniq-config)
 
 > One pure-JSON config layer, XDG path resolver, and installed-tools registry shared across Cmoniq.
 
-Zero-dependency pure-JSON configuration I/O, XDG directory resolution, installed-tools registry (`~/.config/cmoniq/cmoniq-tools.json`), neutral agent-permission vocabulary, and declarative local MCP server declarations shared across Cmoniq tools.
+Canonical JSON config and installed-tools manifest helper.
 
 ## Entry points
-- [README](README.md): Install, usage, exported API, refusal guarantees, tools registry schema, agent-permission vocabulary, and MCP server declaration.
+- [README](README.md): Install, usage, and TypeScript API.
+<!-- /generated -->
 
 ## TypeScript API
 - `readJsonConfig`, `readMergedJsonConfigs`, `writeJsonConfigAtomic`, `readJsonFile`, `isPlainObject`: Strict, prototype-safe atomic JSON config I/O. A refused file is a `JsonConfigError` that carries its `path`, its `kind` (`missing`, `unreadable`, `not-json`, `not-object`) and the `value` that was read.

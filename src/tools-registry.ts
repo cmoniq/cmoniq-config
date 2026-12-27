@@ -26,7 +26,11 @@ import {
   validateToolToggles,
   type CmoniqIdeToggle,
 } from "./tools-toggles.js"
-import { validateToolUiUrl } from "./tools-ui-url.js"
+import {
+  validateToolUiHealthPath,
+  validateToolUiLabel,
+  validateToolUiUrl,
+} from "./tools-ui-url.js"
 import { xdgConfigHome } from "./xdg-paths.js"
 
 export type { CmoniqToolPause } from "./tools-pause.js"
@@ -118,6 +122,10 @@ export interface CmoniqToolEntry {
   readonly paused?: CmoniqToolPause
   /** Optional base HTTP(S) URL of this tool's web cockpit UI for cross-cockpit deep links. */
   readonly uiUrl?: string
+  /** Optional human-readable display label for this tool's web cockpit UI. */
+  readonly uiLabel?: string
+  /** Optional relative HTTP path (e.g. `"/healthz"`, `"/api/health"`) for live UI health probing. */
+  readonly uiHealthPath?: string
   /** The fields of the tool that this library does not know. */
   readonly [field: string]: unknown
 }
@@ -183,6 +191,8 @@ export function readCmoniqToolsRegistry(path: string): CmoniqToolsRegistry {
     validateToolToggles(path, name, entry)
     validateToolPause(path, name, entry["paused"])
     validateToolUiUrl(entry["uiUrl"], `the tool "${name}" of ${path}`)
+    validateToolUiLabel(entry["uiLabel"], `the tool "${name}" of ${path}`)
+    validateToolUiHealthPath(entry["uiHealthPath"], `the tool "${name}" of ${path}`)
     readAgentPermissions(entry["agentPermissions"], `the tool "${name}" of ${path}`)
     readCmoniqMcpServer(entry["mcpServer"], `the tool "${name}" of ${path}`)
   }
@@ -296,6 +306,8 @@ export function writeCmoniqToolsRegistry(path: string, registry: CmoniqToolsRegi
     validateToolToggles(path, name, entry)
     validateToolPause(path, name, entry.paused)
     validateToolUiUrl(entry.uiUrl, `the tool "${name}" of ${path}`)
+    validateToolUiLabel(entry.uiLabel, `the tool "${name}" of ${path}`)
+    validateToolUiHealthPath(entry.uiHealthPath, `the tool "${name}" of ${path}`)
     readAgentPermissions(entry.agentPermissions, `the tool "${name}" of ${path}`)
     readCmoniqMcpServer(entry.mcpServer, `the tool "${name}" of ${path}`)
   }

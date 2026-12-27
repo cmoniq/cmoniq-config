@@ -98,7 +98,13 @@ upsertCmoniqToolEntry(cmoniqToolsPath(), "rizzstructions", {
 | `cmoniqToolsPath(env?)` | the path of the registry of the tools of the machine |
 | `readCmoniqToolsRegistry(path)` | reads the registry of the tools of the machine |
 | `readCmoniqUiUrls(path)` | reads normalized `http:`/`https:` `uiUrl` cockpit base URLs declared by registered tools |
-| `validateToolUiUrl(raw, context)` | validates a tool `uiUrl` (`http:`/`https:`, strips trailing `/`, refuses bad schemes loudly) |
+| `readCmoniqToolUis(path, options?)` | reads registered tool UI entries (`tool`, `url`, `label`, `healthPath`), skipping disabled tools and `excludeTool` |
+| `setCmoniqToolUi(path, toolName, input)` | validates and atomically writes `uiUrl`, optional `uiLabel`, and optional `uiHealthPath` on one tool entry without altering siblings |
+| `clearCmoniqToolUi(path, toolName, options?)` | clears `uiUrl`/`uiLabel`/`uiHealthPath` on one tool entry (optionally guarded by `onlyIfUrlMatches`) |
+| `validateToolUiUrl` / `validateToolUiLabel` / `validateToolUiHealthPath` | validates tool UI metadata fields and refuses malformed URLs, blank labels, or invalid health paths loudly |
+| `probeToolUiHealth(baseUrl, options?)` | probes a tool UI's health endpoint (with optional fail-closed `expectedService` check) over tight timeouts |
+| `discoverAvailableCmoniqUis(options?)` / `createCmoniqUiDiscoveryCache(options?)` | re-reads `cmoniq-tools.json` fresh and probes all registered UIs in parallel, returning only currently reachable cockpits |
+| `openBrowserUrl(url, options?)` / `findRunningToolUi(options)` / `registerRunningToolUi(options)` | shared CLI helpers for cross-platform browser opening, reusing an already-running healthy local UI, and safe persistent/ephemeral UI registration |
 | `readCmoniqToolEntry(path, toolName)` | the entry of one tool, when the registry holds one |
 | `readCmoniqToolPause(path, toolName)` | reads the optional `paused` metadata of one tool entry (`undefined` when absent) |
 | `setCmoniqToolPause(path, toolName, pause)` | validates and atomically writes `tools.<tool>.paused` without altering sibling fields or other tools |

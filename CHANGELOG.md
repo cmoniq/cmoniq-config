@@ -2,6 +2,17 @@
 
 All notable changes to `@cmoniq/cmoniq-config` are documented in this file.
 
+## 0.8.0 - 2026-12-27
+
+### Added
+
+- Add validated per-tool loopback UI metadata helpers (`setCmoniqToolUi`, `clearCmoniqToolUi`, `readCmoniqToolUi`, `validateToolUi`, `validatePresentToolUi`, `CmoniqToolUi`) in `cmoniq-tools.json`.
+- Add live loopback UI discovery cache (`createCmoniqUiDiscoveryCache`) and running-service UI registration/launch reuse helpers (`registerRunningToolUi`) for local cockpit UIs.
+
+### Documentation
+
+- Document the shared UI discovery, metadata, and launch reuse helpers in `README.md` and `llms.txt`.
+
 ## 0.7.0 - 2026-12-26
 
 ### added
