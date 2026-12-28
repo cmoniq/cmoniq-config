@@ -1,6 +1,6 @@
 {
   "name": "@cmoniq/cmoniq-config",
-  "version": "0.8.2",
+  "version": "0.9.0",
   "description": "Canonical JSON config and installed-tools manifest helper",
   "keywords": [
     "cmoniq",

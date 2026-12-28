@@ -105,11 +105,16 @@ upsertCmoniqToolEntry(cmoniqToolsPath(), "rizzstructions", {
 | `probeToolUiHealth(baseUrl, options?)` | probes a tool UI's health endpoint (with optional fail-closed `expectedService` check) over tight timeouts |
 | `discoverAvailableCmoniqUis(options?)` / `createCmoniqUiDiscoveryCache(options?)` | re-reads `cmoniq-tools.json` fresh and probes all registered UIs in parallel, returning only currently reachable cockpits |
 | `openBrowserUrl(url, options?)` / `findRunningToolUi(options)` / `registerRunningToolUi(options)` | shared CLI helpers for cross-platform browser opening, reusing an already-running healthy local UI, and safe persistent/ephemeral UI registration |
+| `resolveRegisteredToolUiBase(tool, options?)` / `buildToolUiLink(tool, target?, options?)` / `formatToolUiMarkdownLink(link)` | resolves direct registered `uiUrl` from `cmoniq-tools.json` (returning `undefined` when absent/disabled) and composes validated deep links with optional `?embed=pane` and `?theme=` hints for agentic IDE browsers |
 | `readCmoniqToolEntry(path, toolName)` | the entry of one tool, when the registry holds one |
 | `readCmoniqToolPause(path, toolName)` | reads the optional `paused` metadata of one tool entry (`undefined` when absent) |
 | `setCmoniqToolPause(path, toolName, pause)` | validates and atomically writes `tools.<tool>.paused` without altering sibling fields or other tools |
 | `clearCmoniqToolPause(path, toolName)` | removes `tools.<tool>.paused` without altering sibling fields or other tools (`false` when already absent) |
 | `validateToolPause(path, toolName, rawPaused)` | validates optional `paused` metadata (`reason`, timezone-aware ISO-8601 `since`, `by`) while preserving unknown nested fields |
+| `readCmoniqServiceOwner(path, toolName, field?)` | who starts, restarts and stops the service of a tool (`serviceOwner`, default) or its page (`uiServiceOwner`): `{ kind: "tool" }` (also when absent) or `{ kind: "systemd-user", unit }` |
+| `setCmoniqServiceOwner(path, toolName, owner, field?)` | validates and atomically writes `tools.<tool>.serviceOwner` or `tools.<tool>.uiServiceOwner` without altering sibling fields or other tools |
+| `validateServiceOwner(path, toolName, rawOwner, field?)` | validates an optional owner value and refuses an unknown kind or a malformed unit name |
+| `supervisorCommand(owner, verb)` | the `systemctl --user <verb> <unit>` command of a supervised service, or `undefined` when the tool owns it |
 | `isValidIso8601WithTimezone(value)` | checks calendar-valid ISO-8601 timestamps carrying a timezone designator (`Z`, `±HH:MM`, or `±HHMM`) |
 | `writeCmoniqToolsRegistry(path, registry)` | writes the registry of the tools of the machine |
 | `upsertCmoniqToolEntry(path, toolName, entry)` | writes the entry of one tool, keeping every other tool |
@@ -206,6 +211,10 @@ Optional per-tool `paused` (`{ "reason": "<text>", "since": "<ISO-8601 with time
 records operational pause metadata (`SRQ-CFG-011`) while preserving unknown nested fields on round-trip
 and leaving runtime enablement (`enabled`, `ides`, `CMONIQ_DISABLED`) completely unaffected; malformed
 `paused` values are refused loudly on both read and write without modifying disk.
+Optional per-tool `serviceOwner` (`{ "kind": "tool" }`, or `{ "kind": "systemd-user", "unit": "<name>.service" }`)
+names the one program that starts, restarts and stops the service of the tool; every other program asks
+that owner. An absent field means the tool itself. Optional `uiServiceOwner` holds the same for the web page of
+a tool when the page is a second service of its own.
 `pushFunction` names the module that exports the function that writes the rizzplay of the tool
 and the name of that function, the way `ideHooks` names the module of an IDE hook and the name of
 its factory. `rizzplays` names every rizzplay of the tool in the store; `rizzplay` names the

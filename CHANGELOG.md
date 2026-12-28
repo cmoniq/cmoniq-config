@@ -2,6 +2,17 @@
 
 All notable changes to `@cmoniq/cmoniq-config` are documented in this file.
 
+## 0.9.0 - 2026-12-28
+
+### Added
+
+- `serviceOwner` on a tool entry of the tools registry names who starts, restarts and stops the service of the tool: the tool itself, or a systemd user unit. `uiServiceOwner` holds the same for a web page that is a second service of the tool. `readCmoniqServiceOwner`, `setCmoniqServiceOwner` and `supervisorCommand` read it, write it and give the command to run.
+- `resolveRegisteredToolUiBase`, `buildToolUiLink` and `formatToolUiMarkdownLink` build checked links into the web page of a registered tool.
+
+### Documentation
+
+- Describe the service owner and the link functions in the README.
+
 ## 0.8.2 - 2026-12-28
 
 ### Changed

@@ -20,6 +20,7 @@ import {
   validateToolPause,
   type CmoniqToolPause,
 } from "./tools-pause.js"
+import { validateServiceOwner, type CmoniqServiceOwner } from "./tools-service-owner.js"
 import {
   readRegistryEnabled,
   readRegistryIdes,
@@ -123,6 +124,10 @@ export interface CmoniqToolEntry {
   readonly mcpServer?: CmoniqMcpServer
   /** Optional operational pause metadata (`reason`, timezone-aware ISO-8601 `since`, `by`). */
   readonly paused?: CmoniqToolPause
+  /** Who starts, restarts and stops the service of the tool; absent means the tool itself. */
+  readonly serviceOwner?: CmoniqServiceOwner
+  /** The same for the web page of the tool, when the page is a second service of its own. */
+  readonly uiServiceOwner?: CmoniqServiceOwner
   /** Optional base HTTP(S) URL of this tool's web cockpit UI for cross-cockpit deep links. */
   readonly uiUrl?: string
   /** Optional pretty `*.localhost` proxy base URL advertised by `wotter` when its loopback host router is active. */
@@ -197,6 +202,8 @@ export function readCmoniqToolsRegistry(path: string): CmoniqToolsRegistry {
     if (!isPlainObject(entry)) throw new Error(toolEntryRefusal(path, name, entry))
     validateToolToggles(path, name, entry)
     validateToolPause(path, name, entry["paused"])
+    validateServiceOwner(path, name, entry["serviceOwner"])
+    validateServiceOwner(path, name, entry["uiServiceOwner"], "uiServiceOwner")
     validateToolUiUrl(entry["uiUrl"], `the tool "${name}" of ${path}`)
     validateToolUiLabel(entry["uiLabel"], `the tool "${name}" of ${path}`)
     validateToolUiHealthPath(entry["uiHealthPath"], `the tool "${name}" of ${path}`)
@@ -314,6 +321,8 @@ export function writeCmoniqToolsRegistry(path: string, registry: CmoniqToolsRegi
     if (!isPlainObject(entry)) throw new Error(toolEntryRefusal(path, name, entry))
     validateToolToggles(path, name, entry)
     validateToolPause(path, name, entry.paused)
+    validateServiceOwner(path, name, entry.serviceOwner)
+    validateServiceOwner(path, name, entry.uiServiceOwner, "uiServiceOwner")
     validateToolUiUrl(entry.uiUrl, `the tool "${name}" of ${path}`)
     validateToolUiLabel(entry.uiLabel, `the tool "${name}" of ${path}`)
     validateToolUiHealthPath(entry.uiHealthPath, `the tool "${name}" of ${path}`)
