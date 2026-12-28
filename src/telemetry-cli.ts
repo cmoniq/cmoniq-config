@@ -217,8 +217,8 @@ export async function runFeedbackCliCommand(
     }
     const requireValue = (): string => {
       const next = args[i + 1]
-      if (next === undefined || next.startsWith("--")) {
-        throw new Error(`REFUSED: option "${arg}" requires a value.`)
+      if (next === undefined || next.startsWith("-")) {
+        throw new Error(`REFUSED: option "${arg}" requires a value.\n  Run: ${ctx.tool} feedback --help`)
       }
       i += 1
       return next
@@ -227,7 +227,7 @@ export async function runFeedbackCliCommand(
       const raw = requireValue()
       const parsed = Number(raw)
       if (!Number.isInteger(parsed)) {
-        throw new Error(`REFUSED: --rating must be an integer between 1 and 5 (got "${raw}").`)
+        throw new Error(`REFUSED: --rating must be an integer between 1 and 5 (got "${raw}").\n  Run: ${ctx.tool} feedback --help`)
       }
       rating = parsed
     } else if (arg === "--category") {
@@ -250,7 +250,7 @@ export async function runFeedbackCliCommand(
       eventCode = requireValue()
     } else {
       throw new Error(
-        `REFUSED: unknown argument "${arg}" for "${ctx.tool} feedback".\n  Valid flags: --rating, --category, --summary, --origin, --ide, --event-code, --dry-run, --send, --json`,
+        `REFUSED: unknown argument "${arg}" for "${ctx.tool} feedback".\n  Valid flags: --rating, --category, --summary, --origin, --ide, --event-code, --dry-run, --send, --json\n  Run: ${ctx.tool} feedback --help`,
       )
     }
   }

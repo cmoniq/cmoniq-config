@@ -2,6 +2,16 @@
 
 All notable changes to `@cmoniq/cmoniq-config` are documented in this file.
 
+## 0.8.1 - 2026-12-28
+
+### Fixed
+
+- Preserve unknown top-level keys in `cmoniq-tools.json` across read/write round trips for forward compatibility, while omitting top-level `__proto__`.
+
+### Documentation
+
+- Document top-level unknown-key preservation in the tools registry reference.
+
 ## 0.8.0 - 2026-12-27
 
 ### Added
