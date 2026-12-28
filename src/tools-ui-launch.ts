@@ -52,6 +52,7 @@ export type FindRunningToolUiResult =
 export interface RegisterRunningToolUiOptions {
   readonly tool: string
   readonly url: string
+  readonly proxyUrl?: string
   readonly label: string
   readonly healthPath: string
   readonly expectedService?: string
@@ -191,6 +192,7 @@ export async function registerRunningToolUi(
     }
     setCmoniqToolUi(registryPath, options.tool, {
       uiUrl: normalizedUrl,
+      ...(options.proxyUrl ? { uiProxyUrl: options.proxyUrl } : {}),
       uiLabel: options.label,
       uiHealthPath: options.healthPath,
       ...(options.package ? { package: options.package } : {}),

@@ -8,6 +8,8 @@
  */
 import { cmoniqToolsPath } from "./tools-registry.js"
 import {
+  formatPrettyLocalUrl,
+  prettyToolSlug,
   readCmoniqToolUis,
   validateToolUiUrl,
   type CmoniqToolUiEntry,
@@ -70,6 +72,8 @@ export interface DiscoverCmoniqUisOptions {
   readonly env?: NodeJS.ProcessEnv
   /** Optional explicit overrides merged over registry entries (tool → base URL). */
   readonly overrides?: Readonly<Record<string, string | undefined>>
+  /** Optional active `*.localhost` proxy base URL used to format discovered loopback sibling URLs. */
+  readonly prettyProxyUrl?: string
   /** Probe timeout in ms for loopback URLs (default `350`). */
   readonly loopbackTimeoutMs?: number
   /** Probe timeout in ms for remote HTTP(S) URLs (default `1000`). */
@@ -86,11 +90,12 @@ export interface CachedCmoniqUiDiscoveryOptions extends DiscoverCmoniqUisOptions
   readonly ttlMs?: number
 }
 
-/** Whether a validated HTTP(S) URL targets the local loopback interface. */
+/** Whether a validated HTTP(S) URL targets the local loopback interface (including RFC 6761 `*.localhost`). */
 export function isLoopbackUiUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl)
-    return LOOPBACK_HOSTNAMES.has(parsed.hostname.toLowerCase())
+    const host = parsed.hostname.toLowerCase()
+    return LOOPBACK_HOSTNAMES.has(host) || (host.endsWith(".localhost") && host.length > ".localhost".length)
   } catch {
     return false
   }
@@ -266,12 +271,32 @@ export async function discoverAvailableCmoniqUis(
         timeoutMs,
         fetchImpl: options.fetchImpl,
       })
-      return health.ok ? { tool: entry.tool, label: entry.label, url: entry.url } : null
+      return health.ok ? entry : null
     }),
   )
 
-  const available = probed
-    .filter((item): item is CmoniqAvailableUi => item !== null)
+  const liveEntries = probed.filter((item): item is CmoniqToolUiEntry => item !== null)
+  const advertisedProxy = liveEntries.find((item) => item.tool === "wotter" && item.proxyUrl)?.proxyUrl
+  const activeProxyBase =
+    options.prettyProxyUrl && isLoopbackUiUrl(options.prettyProxyUrl)
+      ? options.prettyProxyUrl
+      : advertisedProxy && isLoopbackUiUrl(advertisedProxy)
+        ? advertisedProxy
+        : undefined
+
+  const available = liveEntries
+    .map((entry): CmoniqAvailableUi => {
+      let url = entry.url
+      if (activeProxyBase && isLoopbackUiUrl(entry.url)) {
+        try {
+          const parsed = new URL(entry.url)
+          url = formatPrettyLocalUrl(prettyToolSlug(entry.tool), activeProxyBase, parsed.pathname)
+        } catch {
+          url = entry.url
+        }
+      }
+      return { tool: entry.tool, label: entry.label, url }
+    })
     .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }) || a.tool.localeCompare(b.tool))
 
   return {

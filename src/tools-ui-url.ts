@@ -14,6 +14,7 @@ const ALLOWED_UI_PROTOCOLS = new Set(["http:", "https:"])
 export interface CmoniqToolUiEntry {
   readonly tool: string
   readonly url: string
+  readonly proxyUrl?: string
   readonly label: string
   readonly healthPath?: string
 }
@@ -21,9 +22,30 @@ export interface CmoniqToolUiEntry {
 /** Input accepted by `setCmoniqToolUi`. */
 export interface SetCmoniqToolUiInput {
   readonly uiUrl: string
+  readonly uiProxyUrl?: string
   readonly uiLabel?: string
   readonly uiHealthPath?: string
   readonly package?: string
+}
+
+/** Derive a clean DNS-safe `<slug>` for `<slug>.localhost` pretty local URLs. */
+export function prettyToolSlug(toolOrTargetName: string): string {
+  const lower = toolOrTargetName.trim().toLowerCase()
+  if (lower === "tracehound-pro" || lower === "tracehound-ui") return "tracehound"
+  if (lower === "cmoniq-site-preview" || lower === "cmoniq-site") return "cmoniq"
+  if (lower === "cmoniq-design-preview" || lower === "cmoniq-site-design-preview") return "site-design"
+  if (lower === "cmoniq-tools-design-preview" || lower === "cmoniq-design-system") return "tools-design"
+  const stripped = lower.replace(/^svc-/, "").replace(/-ui$/, "")
+  const safe = stripped.replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "")
+  return safe || "app"
+}
+
+/** Format a pretty `*.localhost` URL preserving the proxy's port (omitted on port 80) and optional path. */
+export function formatPrettyLocalUrl(slug: string, proxyBaseUrl: string, pathname = ""): string {
+  const parsed = new URL(proxyBaseUrl)
+  const portPart = parsed.port && parsed.port !== "80" && parsed.port !== "443" ? `:${parsed.port}` : ""
+  const cleanPath = pathname === "/" ? "" : pathname.replace(/\/+$/, "")
+  return `${parsed.protocol}//${slug}.localhost${portPart}${cleanPath}`
 }
 
 /** Options for reading registered UI entries from `cmoniq-tools.json`. */
@@ -137,11 +159,13 @@ export function readCmoniqToolUis(
     if (!includeDisabled && entry.enabled === false) continue
     const url = validateToolUiUrl(entry.uiUrl, `the tool "${name}" of ${path}`)
     if (!url) continue
+    const proxyUrl = validateToolUiUrl(entry.uiProxyUrl, `the tool "${name}" uiProxyUrl of ${path}`)
     const label = validateToolUiLabel(entry.uiLabel, `the tool "${name}" of ${path}`) ?? name
     const healthPath = validateToolUiHealthPath(entry.uiHealthPath, `the tool "${name}" of ${path}`)
     entries.push({
       tool: name,
       url,
+      ...(proxyUrl ? { proxyUrl } : {}),
       label,
       ...(healthPath ? { healthPath } : {}),
     })
@@ -163,15 +187,19 @@ export function setCmoniqToolUi(
   if (!uiUrl) {
     throw new Error(`ERROR: ${context} requires a valid http(s) uiUrl.`)
   }
+  const uiProxyUrl = validateToolUiUrl(input.uiProxyUrl, `${context} uiProxyUrl`)
   const uiLabel = validateToolUiLabel(input.uiLabel, context)
   const uiHealthPath = validateToolUiHealthPath(input.uiHealthPath, context)
 
   const registry = readCmoniqToolsRegistry(path)
   const existing = Object.hasOwn(registry.tools, toolName) ? registry.tools[toolName] : undefined
+  const baseEntry: Record<string, unknown> = { ...(existing ?? {}) }
+  if (input.uiProxyUrl === undefined) delete baseEntry["uiProxyUrl"]
   const nextEntry: CmoniqToolEntry = {
-    ...(existing ?? {}),
+    ...(baseEntry as CmoniqToolEntry),
     ...(input.package && !existing?.package ? { package: input.package } : {}),
     uiUrl,
+    ...(uiProxyUrl ? { uiProxyUrl } : {}),
     ...(uiLabel ? { uiLabel } : {}),
     ...(uiHealthPath ? { uiHealthPath } : {}),
   }
@@ -201,6 +229,7 @@ export function clearCmoniqToolUi(
 
   const nextEntry: Record<string, unknown> = { ...existing }
   delete nextEntry["uiUrl"]
+  delete nextEntry["uiProxyUrl"]
   delete nextEntry["uiLabel"]
   delete nextEntry["uiHealthPath"]
   upsertCmoniqToolEntry(path, toolName, nextEntry as CmoniqToolEntry)

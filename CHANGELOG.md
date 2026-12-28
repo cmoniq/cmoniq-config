@@ -2,6 +2,12 @@
 
 All notable changes to `@cmoniq/cmoniq-config` are documented in this file.
 
+## 0.8.2 - 2026-12-28
+
+### Changed
+
+- The tools registry and the discovery of tool interfaces carry an optional short local address (`uiProxyUrl`, `http://<tool>.localhost`); `prettyToolSlug` and `formatPrettyLocalUrl` build it. (SRQ-CFG-012)
+
 ## 0.8.1 - 2026-12-28
 
 ### Fixed
@@ -93,7 +99,7 @@ All notable changes to `@cmoniq/cmoniq-config` are documented in this file.
 
 ## 0.2.2 - 2026-12-22
 
-### changed
+### Changed
 
 - ship verbatim FSL-1.1-ALv2 LICENSE, align Node >=22 engines, and add GitHub Actions OIDC publish workflow (SRQ-HRN-116, SRQ-HRN-117)
 

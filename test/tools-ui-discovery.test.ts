@@ -7,6 +7,9 @@ import { test } from "node:test"
 import {
   createCmoniqUiDiscoveryCache,
   discoverAvailableCmoniqUis,
+  formatPrettyLocalUrl,
+  isLoopbackUiUrl,
+  prettyToolSlug,
   probeToolUiHealth,
   setCmoniqToolUi,
 } from "../src/index.js"
@@ -166,6 +169,63 @@ test("probeToolUiHealth enforces expectedService fail-closed and discovery cache
     assert.deepEqual(rBroken.available, [])
   } finally {
     await stub.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("isLoopbackUiUrl and discoverAvailableCmoniqUis support *.localhost pretty URLs with live fallback", async () => {
+  assert.equal(isLoopbackUiUrl("http://wotter.localhost/"), true)
+  assert.equal(isLoopbackUiUrl("http://reqcoon.localhost:4176/"), true)
+  assert.equal(isLoopbackUiUrl("http://localhost.evil.example/"), false)
+  assert.equal(prettyToolSlug("tracehound-pro"), "tracehound")
+  assert.equal(prettyToolSlug("reqcoon-ui"), "reqcoon")
+  assert.equal(prettyToolSlug("cmoniq-site-preview"), "cmoniq")
+  assert.equal(prettyToolSlug("cmoniq-design-preview"), "site-design")
+  assert.equal(prettyToolSlug("cmoniq-tools-design-preview"), "tools-design")
+  assert.equal(formatPrettyLocalUrl("reqcoon", "http://wotter.localhost"), "http://reqcoon.localhost")
+  assert.equal(formatPrettyLocalUrl("reqcoon", "http://wotter.localhost:4176"), "http://reqcoon.localhost:4176")
+
+  const dir = scratch()
+  const registryPath = join(dir, "cmoniq-tools.json")
+  const wotterStub = await startStubServer((url) =>
+    url === "/healthz" ? { status: 200, body: { ok: true, service: "wotter" } } : { status: 404 },
+  )
+  const reqcoonStub = await startStubServer((url) =>
+    url === "/healthz" ? { status: 200, body: { ok: true, service: "reqcoon" } } : { status: 404 },
+  )
+  try {
+    setCmoniqToolUi(registryPath, "wotter", {
+      uiUrl: wotterStub.url,
+      uiProxyUrl: "http://wotter.localhost",
+      uiLabel: "wotter Cockpit",
+      uiHealthPath: "/healthz",
+    })
+    setCmoniqToolUi(registryPath, "reqcoon", {
+      uiUrl: reqcoonStub.url,
+      uiLabel: "reqcoon Cockpit",
+      uiHealthPath: "/healthz",
+    })
+
+    // While wotter is alive and advertises uiProxyUrl, sibling discovery uses pretty *.localhost URLs.
+    const live = await discoverAvailableCmoniqUis({ excludeTool: "rattorney", registryPath })
+    assert.deepEqual(
+      live.available.map((item) => [item.tool, item.url]),
+      [
+        ["reqcoon", "http://reqcoon.localhost"],
+        ["wotter", "http://wotter.localhost"],
+      ],
+    )
+
+    // When wotter stops, sibling discovery falls back cleanly to raw loopback 127.0.0.1:<port>.
+    await wotterStub.close()
+    const fallback = await discoverAvailableCmoniqUis({ excludeTool: "rattorney", registryPath })
+    assert.deepEqual(
+      fallback.available.map((item) => [item.tool, item.url]),
+      [["reqcoon", reqcoonStub.url]],
+    )
+  } finally {
+    await wotterStub.close().catch(() => {})
+    await reqcoonStub.close()
     rmSync(dir, { recursive: true, force: true })
   }
 })

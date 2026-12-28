@@ -125,6 +125,8 @@ export interface CmoniqToolEntry {
   readonly paused?: CmoniqToolPause
   /** Optional base HTTP(S) URL of this tool's web cockpit UI for cross-cockpit deep links. */
   readonly uiUrl?: string
+  /** Optional pretty `*.localhost` proxy base URL advertised by `wotter` when its loopback host router is active. */
+  readonly uiProxyUrl?: string
   /** Optional human-readable display label for this tool's web cockpit UI. */
   readonly uiLabel?: string
   /** Optional relative HTTP path (e.g. `"/healthz"`, `"/api/health"`) for live UI health probing. */
