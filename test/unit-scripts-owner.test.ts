@@ -13,16 +13,34 @@ import { fileURLToPath } from "node:url"
 import { readCmoniqServiceOwner, upsertCmoniqToolEntry } from "../src/index.js"
 
 const WORKSPACE = fileURLToPath(new URL("../../../", import.meta.url))
+const LIB_OWNER_HELPER = join(WORKSPACE, "lib", "service_unit_owner.sh")
+const HAS_MONOREPO_WORKSPACE = existsSync(LIB_OWNER_HELPER)
 /** The unit of these tools runs only their page, which is a second service next to the service of the tool. */
 const PAGE_UNIT_TOOLS = new Set(["rizzstructions"])
 
 const scriptOf = (tool: string) => join(WORKSPACE, tool, "scripts", "install_systemd_unit.sh")
-const tools = readdirSync(WORKSPACE).filter((tool) => existsSync(scriptOf(tool)))
+const helperOf = (tool: string) => join(WORKSPACE, tool, "scripts", "service_unit_owner.sh")
+const tools = HAS_MONOREPO_WORKSPACE
+  ? readdirSync(WORKSPACE).filter((tool) => existsSync(scriptOf(tool)))
+  : []
 
-test("the workspace has unit scripts to check", () => assert.ok(tools.length > 0))
+test(
+  "the workspace has unit scripts to check",
+  { skip: HAS_MONOREPO_WORKSPACE ? false : "monorepo sibling tools are not present in the standalone repository" },
+  () => assert.ok(tools.length > 0),
+)
 
 for (const tool of tools) {
-  test(`TST-RZL-016: the unit script of ${tool} records its unit as the owner and gives the service back`, (t) => {
+  test(`TST-RZL-016: the unit script of ${tool} ships a synced service_unit_owner.sh, records its unit as the owner, and gives the service back`, (t) => {
+    assert.ok(
+      existsSync(helperOf(tool)),
+      `missing ${tool}/scripts/service_unit_owner.sh. Way out: cp 08_devOps_projects/lib/service_unit_owner.sh 08_devOps_projects/${tool}/scripts/service_unit_owner.sh`,
+    )
+    assert.equal(
+      readFileSync(helperOf(tool), "utf8"),
+      readFileSync(LIB_OWNER_HELPER, "utf8"),
+      `${tool}/scripts/service_unit_owner.sh drifted from 08_devOps_projects/lib/service_unit_owner.sh. Way out: cp 08_devOps_projects/lib/service_unit_owner.sh 08_devOps_projects/${tool}/scripts/service_unit_owner.sh`,
+    )
     const field = PAGE_UNIT_TOOLS.has(tool) ? "uiServiceOwner" : "serviceOwner"
     const otherField = PAGE_UNIT_TOOLS.has(tool) ? "serviceOwner" : "uiServiceOwner"
     const home = mkdtempSync(join(tmpdir(), "unit-owner-"))
