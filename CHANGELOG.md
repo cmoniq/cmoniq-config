@@ -2,6 +2,16 @@
 
 All notable changes to `@cmoniq/cmoniq-config` are documented in this file.
 
+## 0.10.0 - 2026-12-29
+
+### Added
+
+- Add shared cross-platform command resolution and safe Windows `.cmd`/`.bat` spawning helpers (`prepareCommandInvocation`, `resolveWindowsExecutable`, `spawnSyncCommand`, `WIN32_DEFAULT_PATHEXT`) for Cmoniq tools.
+
+### Documentation
+
+- Document the shared Windows `.cmd` spawn-command helpers in `README.md` and `llms.txt`.
+
 ## 0.9.0 - 2026-12-28
 
 ### Added

@@ -105,6 +105,7 @@ upsertCmoniqToolEntry(cmoniqToolsPath(), "rizzstructions", {
 | `probeToolUiHealth(baseUrl, options?)` | probes a tool UI's health endpoint (with optional fail-closed `expectedService` check) over tight timeouts |
 | `discoverAvailableCmoniqUis(options?)` / `createCmoniqUiDiscoveryCache(options?)` | re-reads `cmoniq-tools.json` fresh and probes all registered UIs in parallel, returning only currently reachable cockpits |
 | `openBrowserUrl(url, options?)` / `findRunningToolUi(options)` / `registerRunningToolUi(options)` | shared CLI helpers for cross-platform browser opening, reusing an already-running healthy local UI, and safe persistent/ephemeral UI registration |
+| `resolveWindowsExecutable(file, env?, cwd?)` / `prepareCommandInvocation(file, args, options?)` / `spawnSyncCommand(file, args, options?)` | cross-platform command resolution and safe Windows `.cmd`/`.bat` shim invocation via `ComSpec /d /s /c` with `windowsVerbatimArguments: true` and double-escaped batch quoting |
 | `resolveRegisteredToolUiBase(tool, options?)` / `buildToolUiLink(tool, target?, options?)` / `formatToolUiMarkdownLink(link)` | resolves direct registered `uiUrl` from `cmoniq-tools.json` (returning `undefined` when absent/disabled) and composes validated deep links with optional `?embed=pane` and `?theme=` hints for agentic IDE browsers |
 | `readCmoniqToolEntry(path, toolName)` | the entry of one tool, when the registry holds one |
 | `readCmoniqToolPause(path, toolName)` | reads the optional `paused` metadata of one tool entry (`undefined` when absent) |
