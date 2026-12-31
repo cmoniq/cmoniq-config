@@ -26,4 +26,4 @@ draft_state: ai-generated
 - **Postconditions:** valid configs are read with nested defaults intact and written atomically; invalid configs are refused without silent fallback.
 - **Acceptance criteria:** `test/json-config.test.ts`, `test/json-file.test.ts`, and `test/xdg-paths.test.ts` cover single-file reads, the order of the defaults and the named files, recursive deep merges, the omission of `__proto__` keys at every depth, atomic writes, the refusals for a missing file, an unreadable file, invalid JSON, a file that holds no plain JSON object, a value that JSON cannot hold, and an unwritable target, the `path`, the `kind`, and the `value` that a refusal of a file carries, XDG env overrides/fallbacks for the four roots, and tilde expansion.
 
-Covered by SRQ-CFG-001, SRQ-CFG-002, and SRQ-CFG-003 in [the system requirements](../system-requirements/cmoniq-config.md).
+Covered by SRQ-CFG-001, SRQ-CFG-002, SRQ-CFG-003, and SRQ-CFG-014 in [the system requirements](../system-requirements/cmoniq-config.md).

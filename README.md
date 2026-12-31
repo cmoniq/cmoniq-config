@@ -96,6 +96,9 @@ upsertCmoniqToolEntry(cmoniqToolsPath(), "rizzstructions", {
 | `xdgDataHome(env?)` | the root of the data of the user: `$XDG_DATA_HOME`, else `$HOME/.local/share` |
 | `expandTilde(path)` | replaces the leading `~` of a path with the home of the user |
 | `cmoniqToolsPath(env?)` | the path of the registry of the tools of the machine |
+| `readConnectionData(env?)` | what this machine knows about the connections of the tools: the installed tools, the addresses, the environment, the personal extension of the map and a function that reads a file. `checkConnections` of `@cmoniq/cmoniq-map` takes it |
+| `readMapExtension(env?)` | reads the personal extension of the map with its state: `loaded`, `absent`, or `invalid` with the reason `read_error`, `invalid_json` or `invalid_shape`; the reason never holds a text of the file |
+| `cmoniqMapPath(env?)` | the path of the personal extension: `$CMONIQ_MAP_FILE`, else `cmoniq/map.json` in the root of the config of the user |
 | `readCmoniqToolsRegistry(path)` | reads the registry of the tools of the machine |
 | `readCmoniqUiUrls(path)` | reads normalized `http:`/`https:` `uiUrl` cockpit base URLs declared by registered tools |
 | `readCmoniqToolUis(path, options?)` | reads registered tool UI entries (`tool`, `url`, `label`, `healthPath`), skipping disabled tools and `excludeTool` |

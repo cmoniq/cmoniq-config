@@ -113,19 +113,19 @@ test("buildToolUiLink composes path, query, hash, embed=pane, theme, label, and 
     })
 
     // Explicit baseUrl override works for remote or ephemeral tools without registry entries.
-    const pigeonholdLink = buildToolUiLink(
-      "pigeonhold",
+    const outboxLink = buildToolUiLink(
+      "outbox",
       { path: "/proposals/prop-42", label: "Review draft [email]", moment: "proposal-review" },
       { baseUrl: "https://outbox.example.test/", embed: "pane" },
     )
-    assert.deepEqual(pigeonholdLink, {
-      tool: "pigeonhold",
+    assert.deepEqual(outboxLink, {
+      tool: "outbox",
       label: "Review draft [email]",
       url: "https://outbox.example.test/proposals/prop-42?embed=pane",
       moment: "proposal-review",
     })
     assert.equal(
-      formatToolUiMarkdownLink(pigeonholdLink!),
+      formatToolUiMarkdownLink(outboxLink!),
       "[Review draft \\[email\\]](https://outbox.example.test/proposals/prop-42?embed=pane)",
     )
   } finally {

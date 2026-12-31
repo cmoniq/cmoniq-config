@@ -242,6 +242,7 @@ export function spawnSyncCommand(
 ): SpawnSyncReturns<string | Buffer> {
   const cwd = normalizeCwd(options.cwd)
   const prepared = prepareCommandInvocation(file, args, { env: options.env, cwd })
+  // connection: callers
   return spawnSync(prepared.command, prepared.args, {
     ...options,
     windowsVerbatimArguments: prepared.windowsVerbatimArguments,

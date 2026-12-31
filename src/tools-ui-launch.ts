@@ -92,6 +92,7 @@ export function openBrowserUrl(url: string, options: OpenBrowserUrlOptions = {})
   const tryNext = (index: number): void => {
     if (index >= candidates.length) return
     const [bin, args] = candidates[index]!
+    // connection: outside — the browser
     const child = spawnImpl(bin, args, { stdio: "ignore", detached: true })
     child.on("error", () => tryNext(index + 1))
     child.unref()

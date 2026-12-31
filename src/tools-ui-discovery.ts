@@ -109,6 +109,7 @@ async function runSingleProbe(
   expectedService?: string,
 ): Promise<{ readonly reached: boolean; readonly ok: boolean; readonly status?: number; readonly service?: string }> {
   try {
+    // connection: outside — the page that a registered tool names, to show a link to it
     const res = await fetchImpl(url, {
       method,
       headers: { Accept: "application/json, text/html;q=0.5" },

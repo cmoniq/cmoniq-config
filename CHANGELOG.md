@@ -2,6 +2,13 @@
 
 All notable changes to `@cmoniq/cmoniq-config` are documented in this file.
 
+## 0.11.0 - 2026-12-31
+
+### added
+
+- Add readConnectionData and readMapExtension helpers to read installed tools, configured addresses, and personal interface-map extensions. (SRQ-CFG-014, SRQ-MAP-001, SRQ-MAP-002, SRQ-MAP-003, SRQ-MAP-004)
+- Record each tool's service command, health address, and configuration requirement in the tools registry. (SRQ-RZL-013)
+
 ## 0.10.0 - 2026-12-29
 
 ### Added

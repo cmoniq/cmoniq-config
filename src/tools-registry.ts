@@ -21,6 +21,7 @@ import {
   type CmoniqToolPause,
 } from "./tools-pause.js"
 import { validateServiceOwner, type CmoniqServiceOwner } from "./tools-service-owner.js"
+import { validateToolService, type CmoniqToolService } from "./tools-service.js"
 import {
   readRegistryEnabled,
   readRegistryIdes,
@@ -126,6 +127,8 @@ export interface CmoniqToolEntry {
   readonly paused?: CmoniqToolPause
   /** Who starts, restarts and stops the service of the tool; absent means the tool itself. */
   readonly serviceOwner?: CmoniqServiceOwner
+  /** The service of the tool: the command that starts it, its health address and its configuration need. */
+  readonly service?: CmoniqToolService
   /** The same for the web page of the tool, when the page is a second service of its own. */
   readonly uiServiceOwner?: CmoniqServiceOwner
   /** Optional base HTTP(S) URL of this tool's web cockpit UI for cross-cockpit deep links. */
@@ -204,6 +207,7 @@ export function readCmoniqToolsRegistry(path: string): CmoniqToolsRegistry {
     validateToolPause(path, name, entry["paused"])
     validateServiceOwner(path, name, entry["serviceOwner"])
     validateServiceOwner(path, name, entry["uiServiceOwner"], "uiServiceOwner")
+    validateToolService(entry["service"], `the tool "${name}" of ${path}`)
     validateToolUiUrl(entry["uiUrl"], `the tool "${name}" of ${path}`)
     validateToolUiLabel(entry["uiLabel"], `the tool "${name}" of ${path}`)
     validateToolUiHealthPath(entry["uiHealthPath"], `the tool "${name}" of ${path}`)
@@ -323,6 +327,7 @@ export function writeCmoniqToolsRegistry(path: string, registry: CmoniqToolsRegi
     validateToolPause(path, name, entry.paused)
     validateServiceOwner(path, name, entry.serviceOwner)
     validateServiceOwner(path, name, entry.uiServiceOwner, "uiServiceOwner")
+    validateToolService(entry.service, `the tool "${name}" of ${path}`)
     validateToolUiUrl(entry.uiUrl, `the tool "${name}" of ${path}`)
     validateToolUiLabel(entry.uiLabel, `the tool "${name}" of ${path}`)
     validateToolUiHealthPath(entry.uiHealthPath, `the tool "${name}" of ${path}`)

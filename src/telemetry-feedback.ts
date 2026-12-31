@@ -236,6 +236,7 @@ export async function sendFeedbackPayload(
   const timeoutMs = options.timeoutMs ?? FEEDBACK_TIMEOUT_MS
   const endpoint = `${baseUrl}/api/feedback`
 
+  // connection: outside — the feedback service of Cmoniq
   const response = await fetchImpl(endpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
